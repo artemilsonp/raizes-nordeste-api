@@ -14,6 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // API sem tela de login: visitante nunca é redirecionado (sempre 401 em JSON).
+        $middleware->redirectGuestsTo(fn () => null);
+
         $middleware->alias([
             'perfil' => ExigePerfil::class,
         ]);
