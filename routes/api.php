@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ProdutoController;
 use App\Http\Controllers\SaudeController;
+use App\Http\Controllers\UnidadeController;
 use App\Http\Controllers\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,6 +18,12 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('/usuarios', [UsuarioController::class, 'store']);
 
+    // Catálogo (consulta pública)
+    Route::get('/unidades', [UnidadeController::class, 'index']);
+    Route::get('/unidades/{id}/cardapio', [UnidadeController::class, 'cardapio'])->whereNumber('id');
+    Route::get('/produtos', [ProdutoController::class, 'index']);
+    Route::get('/produtos/{id}', [ProdutoController::class, 'show'])->whereNumber('id');
+
     // Autenticadas (Bearer token)
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -24,6 +32,18 @@ Route::prefix('v1')->group(function () {
         Route::middleware('perfil:CLIENTE')->group(function () {
             Route::patch('/usuarios/me/consentimento', [UsuarioController::class, 'consentimento']);
             Route::delete('/usuarios/me', [UsuarioController::class, 'destroy']);
+        });
+
+        // Administração do catálogo (somente GERENTE)
+        Route::middleware('perfil:GERENTE')->group(function () {
+            Route::post('/unidades', [UnidadeController::class, 'store']);
+            Route::put('/unidades/{id}', [UnidadeController::class, 'update'])->whereNumber('id');
+            Route::put('/unidades/{id}/cardapio/{produtoId}', [UnidadeController::class, 'definirItem'])
+                ->whereNumber(['id', 'produtoId']);
+
+            Route::post('/produtos', [ProdutoController::class, 'store']);
+            Route::put('/produtos/{id}', [ProdutoController::class, 'update'])->whereNumber('id');
+            Route::delete('/produtos/{id}', [ProdutoController::class, 'destroy'])->whereNumber('id');
         });
     });
 });
