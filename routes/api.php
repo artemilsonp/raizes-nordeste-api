@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\EstoqueController;
 use App\Http\Controllers\ProdutoController;
 use App\Http\Controllers\SaudeController;
 use App\Http\Controllers\UnidadeController;
@@ -34,12 +35,17 @@ Route::prefix('v1')->group(function () {
             Route::delete('/usuarios/me', [UsuarioController::class, 'destroy']);
         });
 
-        // Administração do catálogo (somente GERENTE)
+        // Consulta de estoque: Gerente (qualquer unidade) e Atendente (a própria)
+        Route::get('/estoque', [EstoqueController::class, 'index'])->middleware('perfil:GERENTE,ATENDENTE');
+
+        // Administração do catálogo e do estoque (somente GERENTE)
         Route::middleware('perfil:GERENTE')->group(function () {
             Route::post('/unidades', [UnidadeController::class, 'store']);
             Route::put('/unidades/{id}', [UnidadeController::class, 'update'])->whereNumber('id');
             Route::put('/unidades/{id}/cardapio/{produtoId}', [UnidadeController::class, 'definirItem'])
                 ->whereNumber(['id', 'produtoId']);
+
+            Route::post('/estoque/movimentos', [EstoqueController::class, 'movimentar']);
 
             Route::post('/produtos', [ProdutoController::class, 'store']);
             Route::put('/produtos/{id}', [ProdutoController::class, 'update'])->whereNumber('id');

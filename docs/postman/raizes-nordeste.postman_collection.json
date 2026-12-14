@@ -33,7 +33,7 @@
       "name": "Auth",
       "item": [
         {
-          "name": "Login válido",
+          "name": "Login válido (T01)",
           "event": [
             {
               "listen": "test",
@@ -366,7 +366,7 @@
           "response": []
         },
         {
-          "name": "Cardápio da unidade 1",
+          "name": "Cardápio da unidade 1 (T02)",
           "request": {
             "method": "GET",
             "header": [],
@@ -385,7 +385,7 @@
           "response": []
         },
         {
-          "name": "Unidade que não existe",
+          "name": "Unidade que não existe (404)",
           "request": {
             "method": "GET",
             "header": [],
@@ -504,7 +504,7 @@
           "response": []
         },
         {
-          "name": "Produto excluído não aparece",
+          "name": "Produto excluído não aparece (404)",
           "request": {
             "method": "GET",
             "header": [],
@@ -555,6 +555,155 @@
                 "1",
                 "cardapio",
                 "1"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Estoque",
+      "item": [
+        {
+          "name": "Consultar estoque da unidade 1",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/estoque?unidadeId=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estoque"
+              ],
+              "query": [
+                {
+                  "key": "unidadeId",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Entrada de estoque (T08)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unidadeId\": 1,\n  \"produtoId\": 1,\n  \"tipo\": \"ENTRADA\",\n  \"quantidade\": 50,\n  \"motivo\": \"Reposição semanal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/estoque/movimentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estoque",
+                "movimentos"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Saída maior que o saldo (409)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unidadeId\": 1,\n  \"produtoId\": 1,\n  \"tipo\": \"SAIDA\",\n  \"quantidade\": 9999,\n  \"motivo\": \"Teste de saldo insuficiente\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/estoque/movimentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estoque",
+                "movimentos"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Estoque sem permissão (403) (T12)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCliente}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unidadeId\": 1,\n  \"produtoId\": 1,\n  \"tipo\": \"ENTRADA\",\n  \"quantidade\": 50,\n  \"motivo\": \"Reposição semanal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/estoque/movimentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "estoque",
+                "movimentos"
               ]
             }
           },
