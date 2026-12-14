@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\EstoqueController;
+use App\Http\Controllers\PedidoController;
 use App\Http\Controllers\ProdutoController;
 use App\Http\Controllers\SaudeController;
 use App\Http\Controllers\UnidadeController;
@@ -34,6 +35,10 @@ Route::prefix('v1')->group(function () {
             Route::patch('/usuarios/me/consentimento', [UsuarioController::class, 'consentimento']);
             Route::delete('/usuarios/me', [UsuarioController::class, 'destroy']);
         });
+
+        // Pedidos (Fluxo A): criação por CLIENTE, ATENDENTE e GERENTE; consulta conforme o escopo do perfil
+        Route::post('/pedidos', [PedidoController::class, 'store'])->middleware('perfil:CLIENTE,ATENDENTE,GERENTE');
+        Route::get('/pedidos/{id}', [PedidoController::class, 'show'])->whereNumber('id');
 
         // Consulta de estoque: Gerente (qualquer unidade) e Atendente (a própria)
         Route::get('/estoque', [EstoqueController::class, 'index'])->middleware('perfil:GERENTE,ATENDENTE');
