@@ -5,6 +5,7 @@ namespace App\Domain\Contracts;
 use App\Domain\Models\Pagamento;
 use App\Domain\Models\Pedido;
 use App\Domain\Pagamento\ResultadoPagamento;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 /** Persistência de pedidos, itens e tentativas de pagamento (implementada na Infrastructure). */
 interface PedidoRepository
@@ -18,6 +19,13 @@ interface PedidoRepository
      * @param array<int, array{produto_id: int, quantidade: int, preco_unitario: float, subtotal: float}> $itens
      */
     public function criar(array $dados, array $itens): Pedido;
+
+    /**
+     * Lista pedidos do mais recente para o mais antigo.
+     *
+     * @param array{clienteId?: int|null, unidadeId?: int|null, canalPedido?: string|null, status?: string|null} $filtros
+     */
+    public function listar(array $filtros, int $pagina, int $limite): LengthAwarePaginator;
 
     public function salvar(Pedido $pedido): void;
 

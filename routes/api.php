@@ -38,7 +38,11 @@ Route::prefix('v1')->group(function () {
 
         // Pedidos (Fluxo A): criação por CLIENTE, ATENDENTE e GERENTE; consulta conforme o escopo do perfil
         Route::post('/pedidos', [PedidoController::class, 'store'])->middleware('perfil:CLIENTE,ATENDENTE,GERENTE');
+        Route::get('/pedidos', [PedidoController::class, 'index']);
         Route::get('/pedidos/{id}', [PedidoController::class, 'show'])->whereNumber('id');
+        Route::patch('/pedidos/{id}/status', [PedidoController::class, 'atualizarStatus'])
+            ->whereNumber('id')
+            ->middleware('perfil:COZINHA,ATENDENTE,GERENTE');
 
         // Consulta de estoque: Gerente (qualquer unidade) e Atendente (a própria)
         Route::get('/estoque', [EstoqueController::class, 'index'])->middleware('perfil:GERENTE,ATENDENTE');

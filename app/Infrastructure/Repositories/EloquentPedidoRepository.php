@@ -6,6 +6,7 @@ use App\Domain\Contracts\PedidoRepository;
 use App\Domain\Models\Pagamento;
 use App\Domain\Models\Pedido;
 use App\Domain\Pagamento\ResultadoPagamento;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 class EloquentPedidoRepository implements PedidoRepository
 {
@@ -28,6 +29,17 @@ class EloquentPedidoRepository implements PedidoRepository
         }
 
         return $pedido->load(['itens', 'pagamentos']);
+    }
+
+    public function listar(array $filtros, int $pagina, int $limite): LengthAwarePaginator
+    {
+        return Pedido::query()
+            ->when($filtros['clienteId'] ?? null, fn ($q, $v) => $q->where('cliente_id', $v))
+            ->when($filtros['unidadeId'] ?? null, fn ($q, $v) => $q->where('unidade_id', $v))
+            ->when($filtros['canalPedido'] ?? null, fn ($q, $v) => $q->where('canal_pedido', $v))
+            ->when($filtros['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
+            ->orderByDesc('id')
+            ->paginate($limite, ['*'], 'page', $pagina);
     }
 
     public function salvar(Pedido $pedido): void
