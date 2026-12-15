@@ -3,6 +3,7 @@
 namespace App\Infrastructure\Repositories;
 
 use App\Domain\Contracts\PedidoRepository;
+use App\Domain\Enums\StatusPedido;
 use App\Domain\Models\Pagamento;
 use App\Domain\Models\Pedido;
 use App\Domain\Pagamento\ResultadoPagamento;
@@ -45,6 +46,15 @@ class EloquentPedidoRepository implements PedidoRepository
     public function salvar(Pedido $pedido): void
     {
         $pedido->save();
+    }
+
+    public function mudarStatusSe(Pedido $pedido, StatusPedido $de, StatusPedido $para): bool
+    {
+        $linhas = Pedido::where('id', $pedido->id)
+            ->where('status', $de->value)
+            ->update(['status' => $para->value, 'atualizado_em' => now()]);
+
+        return $linhas === 1;
     }
 
     public function registrarPagamento(Pedido $pedido, ResultadoPagamento $resultado, string $chaveIdempotencia): Pagamento

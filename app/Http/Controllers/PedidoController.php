@@ -3,12 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Application\Pedidos\AtualizarStatusPedido;
+use App\Application\Pedidos\CancelarPedido;
 use App\Application\Pedidos\ConsultarPedido;
 use App\Application\Pedidos\CriarPedido;
 use App\Application\Pedidos\ListarPedidos;
+use App\Application\Pedidos\NovaTentativaPagamento;
 use App\Http\Requests\AtualizarStatusPedidoRequest;
+use App\Http\Requests\CancelarPedidoRequest;
 use App\Http\Requests\CriarPedidoRequest;
 use App\Http\Requests\ListarPedidosRequest;
+use App\Http\Requests\NovoPagamentoRequest;
+use App\Http\Resources\PagamentoResource;
 use App\Http\Resources\PedidoResource;
 use App\Http\Resources\PedidoResumoResource;
 use App\Http\Support\RespostaPaginada;
@@ -54,5 +59,24 @@ class PedidoController extends Controller
             'status' => $pedido->status->value,
             'atualizadoEm' => $pedido->atualizado_em?->toIso8601String(),
         ]);
+    }
+
+    public function cancelar(int $id, CancelarPedidoRequest $request, CancelarPedido $cancelar): JsonResponse
+    {
+        $pedido = $cancelar->executar($id, $request->validated('motivo'), $request->user());
+
+        return response()->json([
+            'id' => $pedido->id,
+            'status' => $pedido->status->value,
+            'estoqueEstornado' => true,
+        ]);
+    }
+
+    public function novoPagamento(int $id, NovoPagamentoRequest $request, NovaTentativaPagamento $pagar): JsonResponse
+    {
+        $pagamento = $pagar->executar($id, $request->simulacaoPagamento(), $request->user());
+
+        // Sem o setStatusCode, o Laravel responderia 201 por ser um registro recém-criado; o contrato (E08) é 200.
+        return (new PagamentoResource($pagamento->load('pedido')))->response()->setStatusCode(200);
     }
 }

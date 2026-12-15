@@ -33,6 +33,7 @@ class ProcessarPagamentoPedido
         $resultado = $this->gateway->solicitar((float) $pedido->total, "pedido-{$pedido->id}", $simulacao);
 
         $pagamento = DB::transaction(function () use ($pedido, $resultado, $usuarioId) {
+            $anterior = $pedido->status;
             $tentativa = $this->pedidos->contarPagamentos($pedido) + 1;
             $pagamento = $this->pedidos->registrarPagamento(
                 $pedido,
@@ -52,7 +53,7 @@ class ProcessarPagamentoPedido
                         'pedido.cancelado',
                         'pedidos',
                         $pedido->id,
-                        ['status' => StatusPedido::AGUARDANDO_PAGAMENTO->value],
+                        ['status' => $anterior->value],
                         ['status' => StatusPedido::CANCELADO->value, 'motivo' => 'Pagamento recusado'],
                         $usuarioId,
                     );

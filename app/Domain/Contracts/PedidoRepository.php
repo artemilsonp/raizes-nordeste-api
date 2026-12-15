@@ -2,6 +2,7 @@
 
 namespace App\Domain\Contracts;
 
+use App\Domain\Enums\StatusPedido;
 use App\Domain\Models\Pagamento;
 use App\Domain\Models\Pedido;
 use App\Domain\Pagamento\ResultadoPagamento;
@@ -28,6 +29,12 @@ interface PedidoRepository
     public function listar(array $filtros, int $pagina, int $limite): LengthAwarePaginator;
 
     public function salvar(Pedido $pedido): void;
+
+    /**
+     * Troca o status só se o pedido ainda estiver no status esperado (UPDATE condicional atômico).
+     * Devolve false quando outra requisição já mudou o pedido; evita, por exemplo, estornar o estoque duas vezes.
+     */
+    public function mudarStatusSe(Pedido $pedido, StatusPedido $de, StatusPedido $para): bool;
 
     public function registrarPagamento(Pedido $pedido, ResultadoPagamento $resultado, string $chaveIdempotencia): Pagamento;
 

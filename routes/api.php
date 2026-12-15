@@ -43,6 +43,12 @@ Route::prefix('v1')->group(function () {
         Route::patch('/pedidos/{id}/status', [PedidoController::class, 'atualizarStatus'])
             ->whereNumber('id')
             ->middleware('perfil:COZINHA,ATENDENTE,GERENTE');
+        Route::post('/pedidos/{id}/cancelar', [PedidoController::class, 'cancelar'])
+            ->whereNumber('id')
+            ->middleware('perfil:CLIENTE,ATENDENTE,GERENTE');
+        Route::post('/pedidos/{id}/pagamentos', [PedidoController::class, 'novoPagamento'])
+            ->whereNumber('id')
+            ->middleware('perfil:CLIENTE,ATENDENTE,GERENTE');
 
         // Consulta de estoque: Gerente (qualquer unidade) e Atendente (a própria)
         Route::get('/estoque', [EstoqueController::class, 'index'])->middleware('perfil:GERENTE,ATENDENTE');
