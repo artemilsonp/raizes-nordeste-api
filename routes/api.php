@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\EstoqueController;
+use App\Http\Controllers\FidelidadeController;
 use App\Http\Controllers\PedidoController;
 use App\Http\Controllers\ProdutoController;
 use App\Http\Controllers\SaudeController;
@@ -49,6 +50,12 @@ Route::prefix('v1')->group(function () {
         Route::post('/pedidos/{id}/pagamentos', [PedidoController::class, 'novoPagamento'])
             ->whereNumber('id')
             ->middleware('perfil:CLIENTE,ATENDENTE,GERENTE');
+
+        // Fidelidade: Cliente (próprio saldo) e Gerente (com clienteId, auditado)
+        Route::middleware('perfil:CLIENTE,GERENTE')->group(function () {
+            Route::get('/fidelidade/saldo', [FidelidadeController::class, 'saldo']);
+            Route::get('/fidelidade/historico', [FidelidadeController::class, 'historico']);
+        });
 
         // Consulta de estoque: Gerente (qualquer unidade) e Atendente (a própria)
         Route::get('/estoque', [EstoqueController::class, 'index'])->middleware('perfil:GERENTE,ATENDENTE');

@@ -22,6 +22,7 @@ class CancelarPedido
         private readonly ConsultarPedido $consultar,
         private readonly PedidoRepository $pedidos,
         private readonly EstornarEstoquePedido $estornar,
+        private readonly ReverterPontosPedido $reverterPontos,
         private readonly AuditoriaRegistrador $auditoria,
     ) {
     }
@@ -47,6 +48,7 @@ class CancelarPedido
             }
 
             $this->estornar->executar($pedido, $usuario->id, 'Cancelamento: ' . $motivo);
+            $this->reverterPontos->executar($pedido);
 
             $this->auditoria->registrar(
                 'pedido.cancelado',

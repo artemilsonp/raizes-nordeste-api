@@ -22,6 +22,8 @@ class ProcessarPagamentoPedido
         private readonly GatewayPagamento $gateway,
         private readonly PedidoRepository $pedidos,
         private readonly EstornarEstoquePedido $estornar,
+        private readonly AcumularPontosPedido $acumular,
+        private readonly ReverterPontosPedido $reverterPontos,
         private readonly AuditoriaRegistrador $auditoria,
     ) {
     }
@@ -44,11 +46,13 @@ class ProcessarPagamentoPedido
             switch ($resultado->status) {
                 case StatusPagamento::APROVADO:
                     $pedido->mudarStatus(StatusPedido::EM_PREPARO);
+                    $this->acumular->executar($pedido);
                     break;
 
                 case StatusPagamento::RECUSADO:
                     $pedido->mudarStatus(StatusPedido::CANCELADO);
                     $this->estornar->executar($pedido, $usuarioId, 'Pagamento recusado');
+                    $this->reverterPontos->executar($pedido);
                     $this->auditoria->registrar(
                         'pedido.cancelado',
                         'pedidos',

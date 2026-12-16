@@ -5,13 +5,18 @@ namespace App\Application\Pedidos;
 use App\Domain\Contracts\AuditoriaRegistrador;
 use App\Domain\Contracts\CatalogoRepository;
 use App\Domain\Contracts\EstoqueRepository;
+use App\Domain\Contracts\FidelidadeRepository;
 use App\Domain\Contracts\PedidoRepository;
 use App\Domain\Enums\CanalPedido;
 use App\Domain\Enums\PerfilUsuario;
 use App\Domain\Enums\StatusPedido;
 use App\Domain\Enums\TipoMovimentoEstoque;
+use App\Domain\Enums\TipoMovimentoPontos;
+use App\Domain\Exceptions\ConsentimentoAusenteException;
 use App\Domain\Exceptions\EstoqueInsuficienteException;
 use App\Domain\Exceptions\ProdutoNaoEncontradoException;
+use App\Domain\Exceptions\RegraDeNegocioException;
+use App\Domain\Exceptions\SaldoPontosInsuficienteException;
 use App\Domain\Exceptions\SemPermissaoException;
 use App\Domain\Exceptions\UnidadeNaoEncontradaException;
 use App\Domain\Models\Pedido;
@@ -32,6 +37,7 @@ class CriarPedido
         private readonly PedidoRepository $pedidos,
         private readonly CatalogoRepository $catalogo,
         private readonly EstoqueRepository $estoques,
+        private readonly FidelidadeRepository $fidelidade,
         private readonly ProcessarPagamentoPedido $pagamento,
         private readonly AuditoriaRegistrador $auditoria,
     ) {
@@ -71,9 +77,15 @@ class CriarPedido
 
         $linhas = $this->agruparItens($dados['itens']);
 
+        // Resgate de pontos: exige um cliente identificado e com consentimento (RN07).
+        $resgate = (int) ($dados['resgatarPontos'] ?? 0);
+        if ($resgate > 0) {
+            $this->validarResgate($clienteId);
+        }
+
         try {
             $pedido = DB::transaction(
-                fn () => $this->registrarPedido($dados, $linhas, $unidadeId, $clienteId, $chave, $usuario)
+                fn () => $this->registrarPedido($dados, $linhas, $unidadeId, $clienteId, $chave, $usuario, $resgate)
             );
         } catch (UniqueConstraintViolationException $e) {
             // Duas requisições com a mesma chave chegaram ao mesmo tempo: vale a que gravou primeiro.
@@ -90,7 +102,9 @@ class CriarPedido
             [
                 'canalPedido' => $pedido->canal_pedido->value,
                 'unidadeId' => $unidadeId,
+                'desconto' => (float) $pedido->desconto,
                 'total' => (float) $pedido->total,
+                'pontosResgatados' => $resgate,
             ],
             $usuario->id,
         );
@@ -137,7 +151,7 @@ class CriarPedido
      * @param array<string, mixed> $dados
      * @param array<int, array{produtoId: int, quantidade: int, indice: int}> $linhas
      */
-    private function registrarPedido(array $dados, array $linhas, int $unidadeId, ?int $clienteId, string $chave, Usuario $usuario): Pedido
+    private function registrarPedido(array $dados, array $linhas, int $unidadeId, ?int $clienteId, string $chave, Usuario $usuario, int $resgate): Pedido
     {
         // 1) Valida cada produto no cardápio vigente da unidade e congela o preço (RN02, RN03).
         $itens = [];
@@ -167,6 +181,23 @@ class CriarPedido
 
         $subtotal = round($subtotal, 2);
 
+        // Resgate: cada bloco de pontos vira um desconto fixo (config/raizes.php). O desconto não pode passar do subtotal.
+        $desconto = 0.0;
+        if ($resgate > 0) {
+            $desconto = round(intdiv($resgate, (int) config('raizes.fidelidade.pontos_para_resgate'))
+                * (float) config('raizes.fidelidade.desconto_por_resgate'), 2);
+
+            if ($desconto > $subtotal) {
+                $texto = number_format($desconto, 2, ',', '.');
+                throw new RegraDeNegocioException(
+                    'RESGATE_ACIMA_DO_PEDIDO',
+                    "O resgate geraria R$ {$texto} de desconto, mais do que o valor do pedido.",
+                    422,
+                    [['campo' => 'resgatarPontos', 'mensagem' => 'Reduza a quantidade de pontos resgatados.']],
+                );
+            }
+        }
+
         // 2) Grava o pedido aguardando pagamento.
         $pedido = $this->pedidos->criar([
             'cliente_id' => $clienteId,
@@ -174,8 +205,8 @@ class CriarPedido
             'canal_pedido' => CanalPedido::from($dados['canalPedido']),
             'status' => StatusPedido::AGUARDANDO_PAGAMENTO,
             'subtotal' => $subtotal,
-            'desconto' => 0,
-            'total' => $subtotal,
+            'desconto' => $desconto,
+            'total' => round($subtotal - $desconto, 2),
             'forma_pagamento' => $dados['formaPagamento'] ?? 'MOCK',
             'chave_idempotencia' => $chave,
         ], $itens);
@@ -200,6 +231,33 @@ class CriarPedido
             );
         }
 
+        // 4) Debita os pontos resgatados na mesma transação: se faltar saldo, o pedido inteiro é desfeito.
+        if ($resgate > 0) {
+            $conta = $this->fidelidade->garantirConta((int) $clienteId);
+
+            if ($this->fidelidade->debitar($conta, $resgate, TipoMovimentoPontos::RESGATE, $pedido->id) === null) {
+                throw new SaldoPontosInsuficienteException($this->fidelidade->saldo($conta));
+            }
+        }
+
         return $pedido;
+    }
+
+    /** O resgate só vale para um cliente identificado, com consentimento ativo. */
+    private function validarResgate(?int $clienteId): void
+    {
+        if ($clienteId === null) {
+            throw new RegraDeNegocioException(
+                'VALIDACAO_FALHOU',
+                'Os dados enviados são inválidos.',
+                422,
+                [['campo' => 'resgatarPontos', 'mensagem' => 'Informe o clienteId para resgatar pontos.']],
+            );
+        }
+
+        $titular = Usuario::find($clienteId);
+        if ($titular === null || ! $titular->consentimento_fidelidade || $titular->estaAnonimizado()) {
+            throw new ConsentimentoAusenteException();
+        }
     }
 }

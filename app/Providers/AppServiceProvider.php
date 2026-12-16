@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Domain\Contracts\AuditoriaRegistrador;
 use App\Domain\Contracts\CatalogoRepository;
 use App\Domain\Contracts\EstoqueRepository;
+use App\Domain\Contracts\FidelidadeRepository;
 use App\Domain\Contracts\GatewayPagamento;
 use App\Domain\Contracts\PedidoRepository;
 use App\Domain\Contracts\UsuarioRepository;
@@ -12,6 +13,7 @@ use App\Infrastructure\Auditoria\AuditoriaLogger;
 use App\Infrastructure\Repositories\EloquentCatalogoRepository;
 use App\Infrastructure\Pagamento\GatewayPagamentoMock;
 use App\Infrastructure\Repositories\EloquentEstoqueRepository;
+use App\Infrastructure\Repositories\EloquentFidelidadeRepository;
 use App\Infrastructure\Repositories\EloquentPedidoRepository;
 use App\Infrastructure\Repositories\EloquentUsuarioRepository;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -29,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(CatalogoRepository::class, EloquentCatalogoRepository::class);
         $this->app->bind(EstoqueRepository::class, EloquentEstoqueRepository::class);
         $this->app->bind(PedidoRepository::class, EloquentPedidoRepository::class);
+        $this->app->bind(FidelidadeRepository::class, EloquentFidelidadeRepository::class);
         $this->app->bind(GatewayPagamento::class, GatewayPagamentoMock::class);
         $this->app->bind(AuditoriaRegistrador::class, AuditoriaLogger::class);
     }
