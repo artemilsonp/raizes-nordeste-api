@@ -227,6 +227,16 @@
             }
           ],
           "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCliente}}",
+                  "type": "string"
+                }
+              ]
+            },
             "method": "GET",
             "header": [],
             "url": {
@@ -575,13 +585,13 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/produtos/10",
+              "raw": "{{baseUrl}}/produtos/9",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "produtos",
-                "10"
+                "9"
               ]
             }
           },
@@ -593,13 +603,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/produtos/10",
+              "raw": "{{baseUrl}}/produtos/9",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "produtos",
-                "10"
+                "9"
               ]
             }
           },
@@ -840,47 +850,6 @@
           "response": []
         },
         {
-          "name": "Pedido grande para acumular pontos",
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{tokenCliente}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "header": [
-              {
-                "key": "X-Mock-Pagamento",
-                "value": "APROVADO"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"canalPedido\": \"TOTEM\",\n  \"unidadeId\": 1,\n  \"itens\": [\n    { \"produtoId\": 1, \"quantidade\": 4 }\n  ],\n  \"formaPagamento\": \"MOCK\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/pedidos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "pedidos"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
           "name": "Resgate com saldo insuficiente (409)",
           "request": {
             "auth": {
@@ -903,6 +872,47 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"canalPedido\": \"TOTEM\",\n  \"unidadeId\": 1,\n  \"itens\": [\n    { \"produtoId\": 1, \"quantidade\": 2 }\n  ],\n  \"formaPagamento\": \"MOCK\",\n  \"resgatarPontos\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Pedido grande para acumular pontos",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCliente}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Mock-Pagamento",
+                "value": "APROVADO"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"canalPedido\": \"TOTEM\",\n  \"unidadeId\": 1,\n  \"itens\": [\n    { \"produtoId\": 1, \"quantidade\": 8 }\n  ],\n  \"formaPagamento\": \"MOCK\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1405,13 +1415,13 @@
               }
             },
             "url": {
-              "raw": "{{baseUrl}}/pedidos/3/pagamentos",
+              "raw": "{{baseUrl}}/pedidos/5/pagamentos",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "pedidos",
-                "3",
+                "5",
                 "pagamentos"
               ]
             }
@@ -1443,13 +1453,13 @@
               }
             },
             "url": {
-              "raw": "{{baseUrl}}/pedidos/4/cancelar",
+              "raw": "{{baseUrl}}/pedidos/6/cancelar",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "pedidos",
-                "4",
+                "6",
                 "cancelar"
               ]
             }
@@ -1481,13 +1491,13 @@
               }
             },
             "url": {
-              "raw": "{{baseUrl}}/pedidos/4/cancelar",
+              "raw": "{{baseUrl}}/pedidos/6/cancelar",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "pedidos",
-                "4",
+                "6",
                 "cancelar"
               ]
             }
