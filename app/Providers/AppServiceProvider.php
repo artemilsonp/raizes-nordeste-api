@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Domain\Contracts\AuditoriaConsulta;
 use App\Domain\Contracts\AuditoriaRegistrador;
 use App\Domain\Contracts\CatalogoRepository;
 use App\Domain\Contracts\EstoqueRepository;
@@ -10,6 +11,7 @@ use App\Domain\Contracts\GatewayPagamento;
 use App\Domain\Contracts\PedidoRepository;
 use App\Domain\Contracts\UsuarioRepository;
 use App\Infrastructure\Auditoria\AuditoriaLogger;
+use App\Infrastructure\Repositories\EloquentAuditoriaConsulta;
 use App\Infrastructure\Repositories\EloquentCatalogoRepository;
 use App\Infrastructure\Pagamento\GatewayPagamentoMock;
 use App\Infrastructure\Repositories\EloquentEstoqueRepository;
@@ -34,6 +36,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(FidelidadeRepository::class, EloquentFidelidadeRepository::class);
         $this->app->bind(GatewayPagamento::class, GatewayPagamentoMock::class);
         $this->app->bind(AuditoriaRegistrador::class, AuditoriaLogger::class);
+        $this->app->bind(AuditoriaConsulta::class, EloquentAuditoriaConsulta::class);
     }
 
     public function boot(): void

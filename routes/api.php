@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\EstoqueController;
 use App\Http\Controllers\FidelidadeController;
@@ -66,6 +67,8 @@ Route::prefix('v1')->group(function () {
             Route::put('/unidades/{id}', [UnidadeController::class, 'update'])->whereNumber('id');
             Route::put('/unidades/{id}/cardapio/{produtoId}', [UnidadeController::class, 'definirItem'])
                 ->whereNumber(['id', 'produtoId']);
+
+            Route::get('/auditorias', [AuditoriaController::class, 'index']);
 
             Route::post('/estoque/movimentos', [EstoqueController::class, 'movimentar']);
 
