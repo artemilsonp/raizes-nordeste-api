@@ -1,0 +1,2441 @@
+# OpenAPI 3.0 da API Raízes do Nordeste. Fonte da documentação Swagger (public/docs/index.html).
+openapi: 3.0.3
+info:
+  title: API Raízes do Nordeste
+  version: 1.0.0
+  description: 'API back-end da rede de lanchonetes **Raízes do Nordeste** (projeto multidisciplinar, trilha Back-end).
+
+
+    **Fluxo A (MVP):** pedido → pagamento mock → atualização de status, com persistência em banco, autenticação por token e perfis.
+
+
+    **Autenticação:** faça `POST /auth/login`, copie o `accessToken` e clique em *Authorize* (esquema Bearer). Contas de teste (senha `Senha@123`): gerente@raizes.test, atendente@raizes.test, cozinha@raizes.test, cliente@raizes.test, cliente2@raizes.test.
+
+
+    **Erros:** todos seguem o formato `{ "erro": { codigo, mensagem, detalhes[], caminho, timestamp } }`.
+
+
+    **Paginação:** listagens aceitam `page` e `limit` e respondem `{ data: [], meta: { page, limit, total } }`.
+
+
+    Campanhas promocionais são regra documentada (não aplicadas automaticamente nesta versão).'
+servers:
+- url: /api/v1
+  description: Mesmo servidor que serve esta página
+tags:
+- name: Sistema
+- name: Autenticação
+- name: Usuários
+- name: Catálogo
+- name: Estoque
+- name: Pedidos
+- name: Fidelidade
+- name: Auditoria
+paths:
+  /health:
+    get:
+      tags:
+      - Sistema
+      summary: Verifica a saúde da API
+      description: Informa se a API e o banco de dados respondem. Rota pública, usada para monitoramento.
+      security: []
+      responses:
+        '200':
+          description: API e banco funcionando.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Saude'
+              example:
+                status: ok
+                banco: ok
+                timestamp: '2026-12-16T22:40:00+00:00'
+        '503':
+          description: Banco de dados indisponível (status degradado).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Saude'
+              example:
+                status: degradado
+                banco: indisponivel
+                timestamp: '2026-12-16T22:40:00+00:00'
+  /auth/login:
+    post:
+      tags:
+      - Autenticação
+      summary: Login (obtém o token Bearer)
+      description: 'Autentica com e-mail e senha e devolve o token. Envie-o nas demais rotas no cabeçalho `Authorization: Bearer <accessToken>`. O token expira em 12 horas. Limite de 5 tentativas por minuto para a mesma combinação de e-mail e IP.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequisicao'
+            example:
+              email: gerente@raizes.test
+              senha: Senha@123
+      security: []
+      responses:
+        '200':
+          description: Login realizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResposta'
+              example:
+                accessToken: 1|exemploDeTokenGeradoPeloSanctum
+                tokenType: Bearer
+                expiraEm: '2026-12-17T10:40:00+00:00'
+                usuario:
+                  id: 1
+                  nome: Marina Gerente
+                  perfil: GERENTE
+        '401':
+          description: E-mail ou senha incorretos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: CREDENCIAIS_INVALIDAS
+                  mensagem: E-mail ou senha inválidos.
+                  detalhes: []
+                  caminho: /api/v1/auth/login
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '422':
+          description: Campos ausentes ou inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: VALIDACAO_FALHOU
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: email
+                    mensagem: O campo email é obrigatório.
+                  caminho: /api/v1/auth/login
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '429':
+          description: Muitas tentativas de login.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: MUITAS_TENTATIVAS
+                  mensagem: Muitas requisições. Tente novamente em instantes.
+                  detalhes: []
+                  caminho: /api/v1/auth/login
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /auth/logout:
+    post:
+      tags:
+      - Autenticação
+      summary: Logout (revoga o token atual)
+      description: Revoga o token usado na requisição. Depois disso ele deixa de funcionar.
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Token revogado. Sem corpo.
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+  /usuarios:
+    post:
+      tags:
+      - Usuários
+      summary: Cadastra um usuário
+      description: 'Cadastro público de **CLIENTE**. Os demais perfis (ATENDENTE, COZINHA, GERENTE) só podem ser criados por um GERENTE autenticado, e ATENDENTE/COZINHA exigem `unidadeId`. O consentimento de fidelidade é opcional, mas, se aceito, exige `versaoTermo` (LGPD). Senha: mínimo de 8 caracteres com maiúscula, minúscula e número.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequisicao'
+            example:
+              nome: Ana Lima
+              email: ana@exemplo.com
+              senha: Senha@123
+              consentimentoFidelidade: true
+              versaoTermo: v1.0
+              dataNascimento: '1995-04-12'
+      security:
+      - {}
+      - bearerAuth: []
+      responses:
+        '201':
+          description: Usuário criado (a senha nunca é devolvida).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+              example:
+                id: 6
+                nome: Ana Lima
+                email: ana@exemplo.com
+                perfil: CLIENTE
+                unidadeId: null
+                consentimentoFidelidade: true
+        '403':
+          description: Perfil privilegiado sem ser GERENTE.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: SEM_PERMISSAO
+                  mensagem: Você não tem permissão para realizar esta operação.
+                  detalhes: []
+                  caminho: /api/v1/usuarios
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '409':
+          description: E-mail já cadastrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: EMAIL_JA_CADASTRADO
+                  mensagem: Já existe um usuário cadastrado com este e-mail.
+                  detalhes: []
+                  caminho: /api/v1/usuarios
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '422':
+          description: Dados inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: VALIDACAO_FALHOU
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: senha
+                    mensagem: O campo senha deve ter no mínimo 8 caracteres.
+                  caminho: /api/v1/usuarios
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /usuarios/me:
+    get:
+      tags:
+      - Usuários
+      summary: Dados do usuário logado
+      description: Devolve o perfil de quem está autenticado.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Usuário logado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+              example:
+                id: 4
+                nome: Maria Souza
+                email: cliente@raizes.test
+                perfil: CLIENTE
+                unidadeId: null
+                consentimentoFidelidade: true
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+    delete:
+      tags:
+      - Usuários
+      summary: Exclui a própria conta (anonimização)
+      description: 'LGPD: os dados pessoais são anonimizados e os tokens revogados. Pedidos e auditoria são mantidos de forma anônima.
+
+
+        **Perfis permitidos:** CLIENTE.'
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Conta anonimizada. Sem corpo.
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+  /usuarios/me/consentimento:
+    patch:
+      tags:
+      - Usuários
+      summary: Altera o consentimento de fidelidade
+      description: 'Registra a concessão ou a revogação do consentimento (LGPD), com a versão do termo. Revogar remove a data de nascimento e interrompe o acúmulo de pontos.
+
+
+        **Perfis permitidos:** CLIENTE.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - consentimentoFidelidade
+              - versaoTermo
+              properties:
+                consentimentoFidelidade:
+                  type: boolean
+                versaoTermo:
+                  type: string
+                  maxLength: 20
+            example:
+              consentimentoFidelidade: true
+              versaoTermo: v1.0
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Consentimento atualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  consentimentoFidelidade:
+                    type: boolean
+                  atualizadoEm:
+                    type: string
+                    format: date-time
+              example:
+                consentimentoFidelidade: true
+                atualizadoEm: '2026-12-16T22:40:00+00:00'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '422':
+          description: Dados inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: VALIDACAO_FALHOU
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: versaoTermo
+                    mensagem: O campo versaoTermo é obrigatório.
+                  caminho: /api/v1/usuarios/me/consentimento
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /unidades:
+    get:
+      tags:
+      - Catálogo
+      summary: Lista as unidades
+      description: Consulta pública, paginada. Filtro opcional por região.
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: regiao
+        in: query
+        schema:
+          type: string
+        example: Nordeste
+      security: []
+      responses:
+        '200':
+          description: Lista paginada de unidades.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Unidade'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                - id: 1
+                  nome: Raízes Boa Viagem
+                  cidade: Recife
+                  uf: PE
+                  regiao: Nordeste
+                  formato: COMPLETA
+                  ativa: true
+                meta:
+                  page: 1
+                  limit: 20
+                  total: 3
+        '422':
+          description: Parâmetro inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: VALIDACAO_FALHOU
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: limit
+                    mensagem: O parâmetro limit deve ser no máximo 100.
+                  caminho: /api/v1/unidades
+                  timestamp: '2026-12-16T22:40:00+00:00'
+    post:
+      tags:
+      - Catálogo
+      summary: Cria uma unidade
+      description: 'Cadastra uma nova unidade da rede.
+
+
+        **Perfis permitidos:** GERENTE.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnidadeRequisicao'
+            example:
+              nome: Raízes Boa Viagem
+              cidade: Recife
+              uf: PE
+              regiao: Nordeste
+              formato: COMPLETA
+      security:
+      - bearerAuth: []
+      responses:
+        '201':
+          description: Unidade criada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unidade'
+              example:
+                id: 1
+                nome: Raízes Boa Viagem
+                cidade: Recife
+                uf: PE
+                regiao: Nordeste
+                formato: COMPLETA
+                ativa: true
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '422':
+          description: Dados inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: VALIDACAO_FALHOU
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: uf
+                    mensagem: O campo uf deve ter 2 caracteres.
+                  caminho: /api/v1/unidades
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /unidades/{id}:
+    put:
+      tags:
+      - Catálogo
+      summary: Atualiza uma unidade
+      description: 'Atualização parcial: envie só os campos que mudam.
+
+
+        **Perfis permitidos:** GERENTE.'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnidadeRequisicao'
+            example:
+              ativa: false
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Unidade atualizada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unidade'
+              example:
+                id: 1
+                nome: Raízes Boa Viagem
+                cidade: Recife
+                uf: PE
+                regiao: Nordeste
+                formato: COMPLETA
+                ativa: false
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          description: Unidade inexistente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: UNIDADE_NAO_ENCONTRADA
+                  mensagem: A unidade informada não foi encontrada.
+                  detalhes: []
+                  caminho: /api/v1/unidades/99
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '422':
+          description: Dados inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: VALIDACAO_FALHOU
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: formato
+                    mensagem: O valor informado para formato é inválido.
+                  caminho: /api/v1/unidades/1
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /unidades/{id}/cardapio:
+    get:
+      tags:
+      - Catálogo
+      summary: Cardápio de uma unidade
+      description: Consulta pública. Itens sazonais só aparecem dentro da vigência. O preço é o da unidade (pode diferir do preço base).
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: categoria
+        in: query
+        schema:
+          type: string
+        example: Tapiocas
+      security: []
+      responses:
+        '200':
+          description: Itens do cardápio.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ItemCardapio'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                - produtoId: 1
+                  nome: Tapioca de queijo coalho
+                  categoria: Tapiocas
+                  precoUnidade: 12.5
+                  disponivel: true
+                  vigenteDe: null
+                  vigenteAte: null
+                meta:
+                  page: 1
+                  limit: 20
+                  total: 8
+        '404':
+          description: Unidade inexistente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: UNIDADE_NAO_ENCONTRADA
+                  mensagem: A unidade informada não foi encontrada.
+                  detalhes: []
+                  caminho: /api/v1/unidades/99/cardapio
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /unidades/{id}/cardapio/{produtoId}:
+    put:
+      tags:
+      - Catálogo
+      summary: Define/atualiza o item no cardápio da unidade
+      description: 'Cria o item no cardápio (com estoque zerado) ou atualiza o preço e a vigência. Se o item já existia, o estoque é preservado.
+
+
+        **Perfis permitidos:** GERENTE.'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - name: produtoId
+        in: path
+        required: true
+        schema:
+          type: integer
+        example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - precoUnidade
+              properties:
+                precoUnidade:
+                  type: number
+                  format: double
+                  example: 14.0
+                disponivel:
+                  type: boolean
+                vigenteDe:
+                  type: string
+                  format: date
+                  nullable: true
+                vigenteAte:
+                  type: string
+                  format: date
+                  nullable: true
+            example:
+              precoUnidade: 14.0
+              disponivel: true
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Item atualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemCardapio'
+              example:
+                produtoId: 1
+                nome: Tapioca de queijo coalho
+                categoria: Tapiocas
+                precoUnidade: 14.0
+                disponivel: true
+                vigenteDe: null
+                vigenteAte: null
+        '201':
+          description: Item criado no cardápio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ItemCardapio'
+              example:
+                produtoId: 1
+                nome: Tapioca de queijo coalho
+                categoria: Tapiocas
+                precoUnidade: 12.5
+                disponivel: true
+                vigenteDe: null
+                vigenteAte: null
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          description: Unidade ou produto inexistente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: PRODUTO_NAO_ENCONTRADO
+                  mensagem: O produto informado não foi encontrado.
+                  detalhes: []
+                  caminho: /api/v1/unidades/1/cardapio/99
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '422':
+          description: Dados inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: VALIDACAO_FALHOU
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: precoUnidade
+                    mensagem: O campo precoUnidade é obrigatório.
+                  caminho: /api/v1/unidades/1/cardapio/1
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /produtos:
+    get:
+      tags:
+      - Catálogo
+      summary: Lista os produtos
+      description: 'Consulta pública. Só produtos ativos. Filtros: categoria e sazonal (true/false).'
+      parameters:
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: categoria
+        in: query
+        schema:
+          type: string
+        example: Tapiocas
+      - name: sazonal
+        in: query
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+          - '1'
+          - '0'
+      security: []
+      responses:
+        '200':
+          description: Lista paginada de produtos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Produto'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                - id: 1
+                  nome: Tapioca de queijo coalho
+                  descricao: Tapioca recheada com queijo coalho.
+                  categoria: Tapiocas
+                  precoBase: 12.5
+                  sazonal: false
+                  ativo: true
+                meta:
+                  page: 1
+                  limit: 20
+                  total: 8
+    post:
+      tags:
+      - Catálogo
+      summary: Cria um produto
+      description: 'Cadastra um produto no catálogo geral.
+
+
+        **Perfis permitidos:** GERENTE.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProdutoRequisicao'
+            example:
+              nome: Cuscuz com carne de sol
+              categoria: Cuscuz
+              precoBase: 18.9
+      security:
+      - bearerAuth: []
+      responses:
+        '201':
+          description: Produto criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Produto'
+              example:
+                id: 9
+                nome: Cuscuz com carne de sol
+                descricao: Tapioca recheada com queijo coalho.
+                categoria: Tapiocas
+                precoBase: 12.5
+                sazonal: false
+                ativo: true
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '422':
+          description: Dados inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: VALIDACAO_FALHOU
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: precoBase
+                    mensagem: O campo precoBase deve ser maior que 0.
+                  caminho: /api/v1/produtos
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /produtos/{id}:
+    get:
+      tags:
+      - Catálogo
+      summary: Detalha um produto
+      description: Consulta pública de um produto ativo.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      security: []
+      responses:
+        '200':
+          description: Produto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Produto'
+              example:
+                id: 1
+                nome: Tapioca de queijo coalho
+                descricao: Tapioca recheada com queijo coalho.
+                categoria: Tapiocas
+                precoBase: 12.5
+                sazonal: false
+                ativo: true
+        '404':
+          description: Produto inexistente ou excluído.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: PRODUTO_NAO_ENCONTRADO
+                  mensagem: O produto informado não foi encontrado.
+                  detalhes: []
+                  caminho: /api/v1/produtos/99
+                  timestamp: '2026-12-16T22:40:00+00:00'
+    put:
+      tags:
+      - Catálogo
+      summary: Atualiza um produto
+      description: 'Atualização parcial (exemplo: alterar o preço base).
+
+
+        **Perfis permitidos:** GERENTE.'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProdutoRequisicao'
+            example:
+              precoBase: 13.0
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Produto atualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Produto'
+              example:
+                id: 1
+                nome: Tapioca de queijo coalho
+                descricao: Tapioca recheada com queijo coalho.
+                categoria: Tapiocas
+                precoBase: 13.0
+                sazonal: false
+                ativo: true
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          description: Produto inexistente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: PRODUTO_NAO_ENCONTRADO
+                  mensagem: O produto informado não foi encontrado.
+                  detalhes: []
+                  caminho: /api/v1/produtos/99
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '422':
+          description: Dados inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: VALIDACAO_FALHOU
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: precoBase
+                    mensagem: O campo precoBase deve ser maior que 0.
+                  caminho: /api/v1/produtos/1
+                  timestamp: '2026-12-16T22:40:00+00:00'
+    delete:
+      tags:
+      - Catálogo
+      summary: Exclui um produto (exclusão lógica)
+      description: 'O produto é desativado: deixa de aparecer nas consultas e nos cardápios, mas o histórico de pedidos é preservado.
+
+
+        **Perfis permitidos:** GERENTE.'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      security:
+      - bearerAuth: []
+      responses:
+        '204':
+          description: Produto desativado. Sem corpo.
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          description: Produto inexistente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: PRODUTO_NAO_ENCONTRADO
+                  mensagem: O produto informado não foi encontrado.
+                  detalhes: []
+                  caminho: /api/v1/produtos/99
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /estoque:
+    get:
+      tags:
+      - Estoque
+      summary: Consulta o estoque de uma unidade
+      description: 'GERENTE informa `unidadeId` (obrigatório para ele). ATENDENTE consulta somente a própria unidade (pode omitir `unidadeId`).
+
+
+        **Perfis permitidos:** GERENTE, ATENDENTE.'
+      parameters:
+      - name: unidadeId
+        in: query
+        schema:
+          type: integer
+        example: 1
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      - name: abaixoDoMinimo
+        in: query
+        schema:
+          type: string
+          enum:
+          - 'true'
+          - 'false'
+          - '1'
+          - '0'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Itens do estoque.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EstoqueItem'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                - produtoId: 1
+                  nome: Tapioca de queijo coalho
+                  categoria: Tapiocas
+                  quantidade: 100
+                  estoqueMinimo: 10
+                  abaixoDoMinimo: false
+                meta:
+                  page: 1
+                  limit: 20
+                  total: 8
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          description: Unidade inexistente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: UNIDADE_NAO_ENCONTRADA
+                  mensagem: A unidade informada não foi encontrada.
+                  detalhes: []
+                  caminho: /api/v1/estoque
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '422':
+          description: Gerente sem unidadeId.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: VALIDACAO_FALHOU
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: unidadeId
+                    mensagem: O campo unidadeId é obrigatório.
+                  caminho: /api/v1/estoque
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /estoque/movimentos:
+    post:
+      tags:
+      - Estoque
+      summary: Registra entrada, saída ou ajuste de estoque
+      description: 'ENTRADA soma, SAIDA subtrai (nunca deixa o saldo negativo) e AJUSTE define o saldo contado (exige `motivo`).
+
+
+        **Perfis permitidos:** GERENTE.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MovimentoEstoqueRequisicao'
+            example:
+              unidadeId: 1
+              produtoId: 1
+              tipo: ENTRADA
+              quantidade: 50
+      security:
+      - bearerAuth: []
+      responses:
+        '201':
+          description: Movimento registrado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovimentoEstoque'
+              example:
+                id: 12
+                unidadeId: 1
+                produtoId: 1
+                tipo: ENTRADA
+                quantidade: 50
+                saldoApos: 150
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          description: Unidade, produto ou estoque inexistente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: ESTOQUE_NAO_ENCONTRADO
+                  mensagem: Este produto não possui estoque cadastrado nesta unidade. Inclua-o no cardápio da unidade primeiro.
+                  detalhes: []
+                  caminho: /api/v1/estoque/movimentos
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '409':
+          description: Saída maior que o saldo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: SALDO_INSUFICIENTE
+                  mensagem: Saldo de estoque insuficiente para a saída solicitada.
+                  detalhes: []
+                  caminho: /api/v1/estoque/movimentos
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '422':
+          description: Dados inválidos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: VALIDACAO_FALHOU
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: motivo
+                    mensagem: O campo motivo é obrigatório.
+                  caminho: /api/v1/estoque/movimentos
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /pedidos:
+    post:
+      tags:
+      - Pedidos
+      summary: 'Cria um pedido (Fluxo A: pedido → pagamento mock → status)'
+      description: '`canalPedido` é obrigatório (APP, TOTEM, BALCAO, PICKUP, WEB). O preço de cada item é congelado a partir do cardápio da unidade e o estoque é reservado. O pagamento mock é solicitado em seguida: **APROVADO** → pedido `EM_PREPARO`; **RECUSADO** → `CANCELADO` com estoque devolvido; **TIMEOUT** → `PAGAMENTO_PENDENTE` (permite nova tentativa). CLIENTE é sempre o titular; ATENDENTE só registra na própria unidade. Resgate de pontos (opcional): `resgatarPontos` em múltiplos de 100 (cada 100 pontos = R$ 5,00 de desconto), exige cliente identificado com consentimento.
+
+
+        **Perfis permitidos:** CLIENTE, ATENDENTE, GERENTE.'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          maxLength: 60
+        description: 'Chave de idempotência (1 a 60 caracteres: letras, números, `.`, `-`, `:`, `_`). Repetir a mesma chave devolve o mesmo pedido (200), sem duplicar. Se omitida, o sistema gera uma e a devolve no cabeçalho de resposta.'
+        example: pedido-teste-001
+      - name: X-Mock-Pagamento
+        in: header
+        required: false
+        schema:
+          type: string
+          enum:
+          - APROVADO
+          - RECUSADO
+          - TIMEOUT
+        description: 'Só em ambiente local/testes: simula o resultado do gateway de pagamento mock. Sem o cabeçalho, o pagamento é aprovado.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoRequisicao'
+            example:
+              canalPedido: TOTEM
+              unidadeId: 1
+              itens:
+              - produtoId: 1
+                quantidade: 2
+              formaPagamento: MOCK
+      security:
+      - bearerAuth: []
+      responses:
+        '201':
+          description: Pedido criado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pedido'
+              example:
+                id: 1
+                canalPedido: TOTEM
+                unidadeId: 1
+                clienteId: 4
+                status: EM_PREPARO
+                subtotal: 25.0
+                desconto: 0.0
+                total: 25.0
+                itens:
+                - produtoId: 1
+                  quantidade: 2
+                  precoUnitario: 12.5
+                pagamento:
+                  id: 1
+                  status: APROVADO
+                  transacaoExterna: MOCK-A1B2C3
+                  valor: 25.0
+                  motivo: null
+                criadoEm: '2026-12-16T22:40:00+00:00'
+          headers:
+            Idempotency-Key:
+              description: Chave de idempotência efetivamente usada.
+              schema:
+                type: string
+        '200':
+          description: A mesma chave de idempotência já havia criado este pedido; ele é devolvido sem duplicar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pedido'
+              example:
+                id: 1
+                canalPedido: TOTEM
+                unidadeId: 1
+                clienteId: 4
+                status: EM_PREPARO
+                subtotal: 25.0
+                desconto: 0.0
+                total: 25.0
+                itens:
+                - produtoId: 1
+                  quantidade: 2
+                  precoUnitario: 12.5
+                pagamento:
+                  id: 1
+                  status: APROVADO
+                  transacaoExterna: MOCK-A1B2C3
+                  valor: 25.0
+                  motivo: null
+                criadoEm: '2026-12-16T22:40:00+00:00'
+          headers:
+            Idempotency-Key:
+              description: Chave de idempotência efetivamente usada.
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          description: Unidade ou produto inexistente/fora do cardápio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: PRODUTO_NAO_ENCONTRADO
+                  mensagem: O produto informado não foi encontrado.
+                  detalhes: []
+                  caminho: /api/v1/pedidos
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '409':
+          description: 'Estoque insuficiente (ou saldo de pontos insuficiente: SALDO_PONTOS_INSUFICIENTE).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: ESTOQUE_INSUFICIENTE
+                  mensagem: Estoque insuficiente para o produto 1 na unidade 1.
+                  detalhes:
+                  - campo: itens.0.quantidade
+                    mensagem: 'Saldo disponível: 196'
+                  caminho: /api/v1/pedidos
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '422':
+          description: Dados inválidos (canalPedido ausente/inválido, quantidade negativa, resgate fora de múltiplo de 100, resgate acima do pedido...).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: CANAL_PEDIDO_INVALIDO
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: canalPedido
+                    mensagem: O campo canalPedido é obrigatório. Use APP, TOTEM, BALCAO, PICKUP ou WEB.
+                  caminho: /api/v1/pedidos
+                  timestamp: '2026-12-16T22:40:00+00:00'
+    get:
+      tags:
+      - Pedidos
+      summary: Lista pedidos (com filtros)
+      description: 'O escopo depende do perfil: CLIENTE vê só os seus; ATENDENTE e COZINHA, os da própria unidade; GERENTE vê todos e pode filtrar por unidade. Mais recentes primeiro.'
+      parameters:
+      - name: canalPedido
+        in: query
+        schema:
+          $ref: '#/components/schemas/CanalPedido'
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/StatusPedido'
+      - name: unidadeId
+        in: query
+        schema:
+          type: integer
+        description: Só tem efeito para GERENTE.
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Lista paginada de pedidos.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PedidoResumo'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                - id: 1
+                  canalPedido: TOTEM
+                  unidadeId: 1
+                  status: EM_PREPARO
+                  total: 25.0
+                  criadoEm: '2026-12-16T22:40:00+00:00'
+                meta:
+                  page: 1
+                  limit: 20
+                  total: 1
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '422':
+          description: Filtro inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: FILTRO_INVALIDO
+                  mensagem: Os filtros informados são inválidos.
+                  detalhes:
+                  - campo: canalPedido
+                    mensagem: Canal inválido. Use APP, TOTEM, BALCAO, PICKUP ou WEB.
+                  caminho: /api/v1/pedidos
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /pedidos/{id}:
+    get:
+      tags:
+      - Pedidos
+      summary: Consulta um pedido
+      description: CLIENTE só consulta os seus; a equipe, os da própria unidade; GERENTE, qualquer um.
+      parameters:
+      - $ref: '#/components/parameters/id'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Pedido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pedido'
+              example:
+                id: 1
+                canalPedido: TOTEM
+                unidadeId: 1
+                clienteId: 4
+                status: EM_PREPARO
+                subtotal: 25.0
+                desconto: 0.0
+                total: 25.0
+                itens:
+                - produtoId: 1
+                  quantidade: 2
+                  precoUnitario: 12.5
+                pagamento:
+                  id: 1
+                  status: APROVADO
+                  transacaoExterna: MOCK-A1B2C3
+                  valor: 25.0
+                  motivo: null
+                criadoEm: '2026-12-16T22:40:00+00:00'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '404':
+          description: Pedido inexistente (ou de outro cliente/unidade).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: PEDIDO_NAO_ENCONTRADO
+                  mensagem: O pedido informado não foi encontrado.
+                  detalhes: []
+                  caminho: /api/v1/pedidos/99
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /pedidos/{id}/status:
+    patch:
+      tags:
+      - Pedidos
+      summary: Atualiza o status do pedido
+      description: 'Fluxo operacional: EM_PREPARO → PRONTO → ENTREGUE. Não serve para cancelar (use `/cancelar`) nem para sair de AGUARDANDO_PAGAMENTO/PAGAMENTO_PENDENTE (use `/pagamentos`).
+
+
+        **Perfis permitidos:** COZINHA, ATENDENTE, GERENTE.'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - status
+              properties:
+                status:
+                  $ref: '#/components/schemas/StatusPedido'
+            example:
+              status: PRONTO
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Status atualizado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  status:
+                    $ref: '#/components/schemas/StatusPedido'
+                  atualizadoEm:
+                    type: string
+                    format: date-time
+              example:
+                id: 1
+                status: PRONTO
+                atualizadoEm: '2026-12-16T22:45:00+00:00'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          description: Pedido inexistente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: PEDIDO_NAO_ENCONTRADO
+                  mensagem: O pedido informado não foi encontrado.
+                  detalhes: []
+                  caminho: /api/v1/pedidos/99/status
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '409':
+          description: Transição não permitida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: TRANSICAO_INVALIDA
+                  mensagem: Não é possível mudar o pedido de ENTREGUE para ENTREGUE.
+                  detalhes: []
+                  caminho: /api/v1/pedidos/4/status
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '422':
+          description: Status ausente ou inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: VALIDACAO_FALHOU
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: status
+                    mensagem: O campo status é obrigatório.
+                  caminho: /api/v1/pedidos/1/status
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /pedidos/{id}/cancelar:
+    post:
+      tags:
+      - Pedidos
+      summary: Cancela o pedido
+      description: 'Devolve o estoque, devolve os pontos resgatados e retira os pontos ganhos. O CLIENTE só cancela enquanto o pagamento não foi concluído; ATENDENTE e GERENTE cancelam até a entrega. O motivo é obrigatório e fica na auditoria.
+
+
+        **Perfis permitidos:** CLIENTE, ATENDENTE, GERENTE.'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - motivo
+              properties:
+                motivo:
+                  type: string
+                  minLength: 3
+                  maxLength: 255
+            example:
+              motivo: Cliente desistiu do pedido
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Pedido cancelado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                  status:
+                    $ref: '#/components/schemas/StatusPedido'
+                  estoqueEstornado:
+                    type: boolean
+              example:
+                id: 4
+                status: CANCELADO
+                estoqueEstornado: true
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          description: Cliente tentando cancelar pedido já pago.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: SEM_PERMISSAO
+                  mensagem: Você não tem permissão para realizar esta operação.
+                  detalhes: []
+                  caminho: /api/v1/pedidos/1/cancelar
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '404':
+          description: Pedido inexistente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: PEDIDO_NAO_ENCONTRADO
+                  mensagem: O pedido informado não foi encontrado.
+                  detalhes: []
+                  caminho: /api/v1/pedidos/99/cancelar
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '409':
+          description: Pedido já cancelado ou entregue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: PEDIDO_NAO_CANCELAVEL
+                  mensagem: O pedido está CANCELADO e não pode mais ser cancelado.
+                  detalhes: []
+                  caminho: /api/v1/pedidos/4/cancelar
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '422':
+          description: Motivo ausente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: VALIDACAO_FALHOU
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: motivo
+                    mensagem: O campo motivo é obrigatório.
+                  caminho: /api/v1/pedidos/4/cancelar
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /pedidos/{id}/pagamentos:
+    post:
+      tags:
+      - Pedidos
+      summary: Nova tentativa de pagamento
+      description: 'Só para pedidos em `PAGAMENTO_PENDENTE` (por exemplo, depois de um timeout do gateway). APROVADO → `EM_PREPARO`; RECUSADO → `CANCELADO` com estoque devolvido; TIMEOUT → continua pendente.
+
+
+        **Perfis permitidos:** CLIENTE, ATENDENTE, GERENTE.'
+      parameters:
+      - $ref: '#/components/parameters/id'
+      - name: X-Mock-Pagamento
+        in: header
+        required: false
+        schema:
+          type: string
+          enum:
+          - APROVADO
+          - RECUSADO
+          - TIMEOUT
+        description: 'Só em ambiente local/testes: simula o resultado do gateway de pagamento mock. Sem o cabeçalho, o pagamento é aprovado.'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                formaPagamento:
+                  type: string
+                  enum:
+                  - MOCK
+            example:
+              formaPagamento: MOCK
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Resultado da nova tentativa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pagamento'
+              example:
+                id: 5
+                pedidoId: 3
+                status: APROVADO
+                motivo: null
+                transacaoExterna: MOCK-D4E5F6
+                pedidoStatus: EM_PREPARO
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '404':
+          description: Pedido inexistente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: PEDIDO_NAO_ENCONTRADO
+                  mensagem: O pedido informado não foi encontrado.
+                  detalhes: []
+                  caminho: /api/v1/pedidos/99/pagamentos
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '409':
+          description: 'Pedido não está pendente de pagamento (ou há uma tentativa em andamento: PAGAMENTO_EM_ANDAMENTO).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: PAGAMENTO_NAO_PENDENTE
+                  mensagem: Nova tentativa de pagamento só é possível para pedido com pagamento pendente; o pedido está EM_PREPARO.
+                  detalhes: []
+                  caminho: /api/v1/pedidos/1/pagamentos
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /fidelidade/saldo:
+    get:
+      tags:
+      - Fidelidade
+      summary: Saldo de pontos
+      description: 'CLIENTE consulta o próprio saldo. GERENTE precisa informar `clienteId` e a consulta é auditada. Exige consentimento do cliente (LGPD).
+
+
+        **Perfis permitidos:** CLIENTE, GERENTE.'
+      parameters:
+      - name: clienteId
+        in: query
+        schema:
+          type: integer
+        description: Obrigatório para GERENTE; ignorado para CLIENTE.
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Saldo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaldoFidelidade'
+              example:
+                clienteId: 4
+                saldoPontos: 63
+                consentimentoFidelidade: true
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          description: Cliente sem consentimento de fidelidade.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: CONSENTIMENTO_AUSENTE
+                  mensagem: O cliente não concedeu consentimento para o programa de fidelidade.
+                  detalhes: []
+                  caminho: /api/v1/fidelidade/saldo
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '404':
+          description: Cliente inexistente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: CLIENTE_NAO_ENCONTRADO
+                  mensagem: O cliente informado não foi encontrado.
+                  detalhes: []
+                  caminho: /api/v1/fidelidade/saldo?clienteId=99
+                  timestamp: '2026-12-16T22:40:00+00:00'
+        '422':
+          description: Gerente sem clienteId.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: VALIDACAO_FALHOU
+                  mensagem: Os dados enviados são inválidos.
+                  detalhes:
+                  - campo: clienteId
+                    mensagem: O campo clienteId é obrigatório.
+                  caminho: /api/v1/fidelidade/saldo
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /fidelidade/historico:
+    get:
+      tags:
+      - Fidelidade
+      summary: Histórico de pontos
+      description: 'Movimentos de acúmulo, resgate (negativo) e estorno, do mais recente para o mais antigo.
+
+
+        **Perfis permitidos:** CLIENTE, GERENTE.'
+      parameters:
+      - name: clienteId
+        in: query
+        schema:
+          type: integer
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Histórico paginado.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MovimentoPontos'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                - id: 3
+                  tipo: ACUMULO
+                  pontos: 23
+                  saldoApos: 63
+                  pedidoId: 8
+                  criadoEm: '2026-12-16T22:46:00+00:00'
+                meta:
+                  page: 1
+                  limit: 20
+                  total: 1
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          description: Sem consentimento.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: CONSENTIMENTO_AUSENTE
+                  mensagem: O cliente não concedeu consentimento para o programa de fidelidade.
+                  detalhes: []
+                  caminho: /api/v1/fidelidade/historico
+                  timestamp: '2026-12-16T22:40:00+00:00'
+  /auditorias:
+    get:
+      tags:
+      - Auditoria
+      summary: Consulta o registro de auditoria
+      description: 'Ações sensíveis registradas (criação e cancelamento de pedido, mudança de status, alterações de catálogo e estoque, login, consultas de fidelidade...). Nunca contém senhas, tokens ou dados de pagamento. Mais recentes primeiro.
+
+
+        **Perfis permitidos:** GERENTE.'
+      parameters:
+      - name: acao
+        in: query
+        schema:
+          type: string
+        example: pedido.criado
+      - name: entidade
+        in: query
+        schema:
+          type: string
+        example: pedidos
+      - name: entidadeId
+        in: query
+        schema:
+          type: integer
+      - name: usuarioId
+        in: query
+        schema:
+          type: integer
+      - name: de
+        in: query
+        schema:
+          type: string
+          format: date
+        example: '2026-12-01'
+      - name: ate
+        in: query
+        schema:
+          type: string
+          format: date
+        example: '2026-12-31'
+      - $ref: '#/components/parameters/page'
+      - $ref: '#/components/parameters/limit'
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Registros paginados.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Auditoria'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+              example:
+                data:
+                - id: 38
+                  acao: pedido.criado
+                  entidade: pedidos
+                  entidadeId: 8
+                  usuario:
+                    id: 4
+                    nome: Maria Souza
+                    perfil: CLIENTE
+                  dadosAntes: null
+                  dadosDepois:
+                    canalPedido: TOTEM
+                    unidadeId: 1
+                    desconto: 5.0
+                    total: 23.0
+                  ip: 127.0.0.1
+                  criadoEm: '2026-12-16T22:46:00+00:00'
+                meta:
+                  page: 1
+                  limit: 20
+                  total: 1
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '403':
+          $ref: '#/components/responses/SemPermissao'
+        '422':
+          description: Filtro inválido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+              example:
+                erro:
+                  codigo: FILTRO_INVALIDO
+                  mensagem: Os filtros informados são inválidos.
+                  detalhes:
+                  - campo: de
+                    mensagem: O filtro de deve estar no formato AAAA-MM-DD.
+                  caminho: /api/v1/auditorias
+                  timestamp: '2026-12-16T22:40:00+00:00'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token obtido em POST /auth/login.
+  parameters:
+    page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+      description: Página (começa em 1).
+    limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      description: Itens por página (máximo 100).
+    id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+      example: 1
+  responses:
+    NaoAutenticado:
+      description: Token ausente, inválido ou expirado.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            erro:
+              codigo: NAO_AUTENTICADO
+              mensagem: 'Autenticação necessária: informe um token válido.'
+              detalhes: []
+              caminho: /api/v1/pedidos
+              timestamp: '2026-12-16T22:40:00+00:00'
+    SemPermissao:
+      description: O perfil do usuário não permite esta operação.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+          example:
+            erro:
+              codigo: SEM_PERMISSAO
+              mensagem: Você não tem permissão para realizar esta operação.
+              detalhes: []
+              caminho: /api/v1/estoque/movimentos
+              timestamp: '2026-12-16T22:40:00+00:00'
+  schemas:
+    Erro:
+      type: object
+      properties:
+        erro:
+          type: object
+          properties:
+            codigo:
+              type: string
+            mensagem:
+              type: string
+            detalhes:
+              type: array
+              items:
+                type: object
+                properties:
+                  campo:
+                    type: string
+                  mensagem:
+                    type: string
+            caminho:
+              type: string
+            timestamp:
+              type: string
+              format: date-time
+      required:
+      - erro
+    Meta:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+    Saude:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - degradado
+        banco:
+          type: string
+          enum:
+          - ok
+          - indisponivel
+        timestamp:
+          type: string
+          format: date-time
+    CanalPedido:
+      type: string
+      enum:
+      - APP
+      - TOTEM
+      - BALCAO
+      - PICKUP
+      - WEB
+    StatusPedido:
+      type: string
+      enum:
+      - AGUARDANDO_PAGAMENTO
+      - PAGAMENTO_PENDENTE
+      - EM_PREPARO
+      - PRONTO
+      - ENTREGUE
+      - CANCELADO
+    Perfil:
+      type: string
+      enum:
+      - CLIENTE
+      - ATENDENTE
+      - COZINHA
+      - GERENTE
+    LoginRequisicao:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        senha:
+          type: string
+      required:
+      - email
+      - senha
+    LoginResposta:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiraEm:
+          type: string
+          format: date-time
+        usuario:
+          type: object
+          properties:
+            id:
+              type: integer
+            nome:
+              type: string
+            perfil:
+              $ref: '#/components/schemas/Perfil'
+    Usuario:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+        email:
+          type: string
+        perfil:
+          $ref: '#/components/schemas/Perfil'
+        unidadeId:
+          type: integer
+          nullable: true
+        consentimentoFidelidade:
+          type: boolean
+    UsuarioRequisicao:
+      type: object
+      properties:
+        nome:
+          type: string
+          minLength: 2
+          maxLength: 120
+        email:
+          type: string
+          format: email
+        senha:
+          type: string
+          minLength: 8
+        perfil:
+          $ref: '#/components/schemas/Perfil'
+        unidadeId:
+          type: integer
+          nullable: true
+        consentimentoFidelidade:
+          type: boolean
+        versaoTermo:
+          type: string
+          maxLength: 20
+        dataNascimento:
+          type: string
+          format: date
+      required:
+      - nome
+      - email
+      - senha
+    Unidade:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+        cidade:
+          type: string
+        uf:
+          type: string
+        regiao:
+          type: string
+        formato:
+          type: string
+          enum:
+          - COMPLETA
+          - REDUZIDA
+        ativa:
+          type: boolean
+    UnidadeRequisicao:
+      type: object
+      properties:
+        nome:
+          type: string
+        cidade:
+          type: string
+        uf:
+          type: string
+          minLength: 2
+          maxLength: 2
+        regiao:
+          type: string
+        formato:
+          type: string
+          enum:
+          - COMPLETA
+          - REDUZIDA
+        ativa:
+          type: boolean
+    Produto:
+      type: object
+      properties:
+        id:
+          type: integer
+        nome:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+        categoria:
+          type: string
+        precoBase:
+          type: number
+          format: double
+        sazonal:
+          type: boolean
+        ativo:
+          type: boolean
+    ProdutoRequisicao:
+      type: object
+      properties:
+        nome:
+          type: string
+        descricao:
+          type: string
+          nullable: true
+        categoria:
+          type: string
+        precoBase:
+          type: number
+          format: double
+        sazonal:
+          type: boolean
+        ativo:
+          type: boolean
+    ItemCardapio:
+      type: object
+      properties:
+        produtoId:
+          type: integer
+        nome:
+          type: string
+        categoria:
+          type: string
+        precoUnidade:
+          type: number
+          format: double
+        disponivel:
+          type: boolean
+        vigenteDe:
+          type: string
+          format: date
+          nullable: true
+        vigenteAte:
+          type: string
+          format: date
+          nullable: true
+    EstoqueItem:
+      type: object
+      properties:
+        produtoId:
+          type: integer
+        nome:
+          type: string
+        categoria:
+          type: string
+        quantidade:
+          type: integer
+        estoqueMinimo:
+          type: integer
+        abaixoDoMinimo:
+          type: boolean
+    MovimentoEstoqueRequisicao:
+      type: object
+      properties:
+        unidadeId:
+          type: integer
+        produtoId:
+          type: integer
+        tipo:
+          type: string
+          enum:
+          - ENTRADA
+          - SAIDA
+          - AJUSTE
+        quantidade:
+          type: integer
+          minimum: 0
+        motivo:
+          type: string
+          description: Obrigatório para AJUSTE.
+      required:
+      - unidadeId
+      - produtoId
+      - tipo
+      - quantidade
+    MovimentoEstoque:
+      type: object
+      properties:
+        id:
+          type: integer
+        unidadeId:
+          type: integer
+        produtoId:
+          type: integer
+        tipo:
+          type: string
+        quantidade:
+          type: integer
+        saldoApos:
+          type: integer
+    PedidoRequisicao:
+      type: object
+      properties:
+        canalPedido:
+          $ref: '#/components/schemas/CanalPedido'
+        unidadeId:
+          type: integer
+        clienteId:
+          type: integer
+          nullable: true
+          description: Só para ATENDENTE/GERENTE registrando para um cliente. CLIENTE é sempre o titular.
+        itens:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            properties:
+              produtoId:
+                type: integer
+              quantidade:
+                type: integer
+                minimum: 1
+                maximum: 999
+            required:
+            - produtoId
+            - quantidade
+        formaPagamento:
+          type: string
+          enum:
+          - MOCK
+        resgatarPontos:
+          type: integer
+          minimum: 0
+          multipleOf: 100
+          description: Cada 100 pontos = R$ 5,00 de desconto.
+      required:
+      - canalPedido
+      - unidadeId
+      - itens
+      - formaPagamento
+    Pedido:
+      type: object
+      properties:
+        id:
+          type: integer
+        canalPedido:
+          $ref: '#/components/schemas/CanalPedido'
+        unidadeId:
+          type: integer
+        clienteId:
+          type: integer
+          nullable: true
+        status:
+          $ref: '#/components/schemas/StatusPedido'
+        subtotal:
+          type: number
+          format: double
+        desconto:
+          type: number
+          format: double
+        total:
+          type: number
+          format: double
+        itens:
+          type: array
+          items:
+            type: object
+            properties:
+              produtoId:
+                type: integer
+              quantidade:
+                type: integer
+              precoUnitario:
+                type: number
+                format: double
+        pagamento:
+          nullable: true
+          type: object
+          properties:
+            id:
+              type: integer
+            status:
+              type: string
+              enum:
+              - PENDENTE
+              - APROVADO
+              - RECUSADO
+              - TIMEOUT
+            transacaoExterna:
+              type: string
+              nullable: true
+            valor:
+              type: number
+              format: double
+            motivo:
+              type: string
+              nullable: true
+        criadoEm:
+          type: string
+          format: date-time
+    PedidoResumo:
+      type: object
+      properties:
+        id:
+          type: integer
+        canalPedido:
+          $ref: '#/components/schemas/CanalPedido'
+        unidadeId:
+          type: integer
+        status:
+          $ref: '#/components/schemas/StatusPedido'
+        total:
+          type: number
+          format: double
+        criadoEm:
+          type: string
+          format: date-time
+    Pagamento:
+      type: object
+      properties:
+        id:
+          type: integer
+        pedidoId:
+          type: integer
+        status:
+          type: string
+          enum:
+          - PENDENTE
+          - APROVADO
+          - RECUSADO
+          - TIMEOUT
+        motivo:
+          type: string
+          nullable: true
+        transacaoExterna:
+          type: string
+          nullable: true
+        pedidoStatus:
+          $ref: '#/components/schemas/StatusPedido'
+    SaldoFidelidade:
+      type: object
+      properties:
+        clienteId:
+          type: integer
+        saldoPontos:
+          type: integer
+        consentimentoFidelidade:
+          type: boolean
+    MovimentoPontos:
+      type: object
+      properties:
+        id:
+          type: integer
+        tipo:
+          type: string
+          enum:
+          - ACUMULO
+          - RESGATE
+          - ESTORNO
+        pontos:
+          type: integer
+          description: Positivo = crédito; negativo = débito.
+        saldoApos:
+          type: integer
+        pedidoId:
+          type: integer
+          nullable: true
+        criadoEm:
+          type: string
+          format: date-time
+    Auditoria:
+      type: object
+      properties:
+        id:
+          type: integer
+        acao:
+          type: string
+        entidade:
+          type: string
+        entidadeId:
+          type: integer
+          nullable: true
+        usuario:
+          nullable: true
+          type: object
+          properties:
+            id:
+              type: integer
+            nome:
+              type: string
+            perfil:
+              $ref: '#/components/schemas/Perfil'
+        dadosAntes:
+          type: object
+          nullable: true
+        dadosDepois:
+          type: object
+          nullable: true
+        ip:
+          type: string
+          nullable: true
+        criadoEm:
+          type: string
+          format: date-time
