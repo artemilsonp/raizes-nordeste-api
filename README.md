@@ -5,7 +5,7 @@ Implementa o **Fluxo A** do MVP: **pedido → pagamento (mock) → atualização
 
 | Item | Onde está |
 |---|---|
-| Repositório | https://github.com/SEU-USUARIO/raizes-nordeste-api |
+| Repositório | https://github.com/artemilsonp/raizes-nordeste-api |
 | Swagger / OpenAPI (interface) | `http://127.0.0.1:8000/docs/index.html` (rota `/docs/index.html` da própria API) |
 | Swagger / OpenAPI (arquivo) | [`public/docs/openapi.yaml`](public/docs/openapi.yaml) |
 | Coleção Postman | [`docs/postman/raizes-nordeste.postman_collection.json`](docs/postman/raizes-nordeste.postman_collection.json) |
@@ -13,7 +13,7 @@ Implementa o **Fluxo A** do MVP: **pedido → pagamento (mock) → atualização
 | DER e demais diagramas | [`docs/diagramas/`](docs/diagramas/) (DER: `02-der.png`) |
 | Relatório (PDF) | enviado à parte, conforme o roteiro |
 
-**Autor:** [SEU NOME] — RU [SEU RU]
+**Autor:** Artemilson Portela Moraes — RU 3277068
 
 ---
 
@@ -28,7 +28,7 @@ Implementa o **Fluxo A** do MVP: **pedido → pagamento (mock) → atualização
 ## 2. Configuração do ambiente (`.env`)
 
 ```bash
-git clone https://github.com/SEU-USUARIO/raizes-nordeste-api.git
+git clone https://github.com/artemilsonp/raizes-nordeste-api.git
 cd raizes-nordeste-api
 cp .env.example .env
 ```
