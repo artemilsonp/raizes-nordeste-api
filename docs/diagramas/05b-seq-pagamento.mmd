@@ -1,0 +1,30 @@
+sequenceDiagram
+    autonumber
+    participant API as API
+    participant Pag as SolicitarPagamento
+    participant GW as GatewayMock
+    participant DB as SQLite
+    participant Aud as Auditoria
+    actor Cli as Cliente
+
+    API->>Aud: registra pedido.criado
+    API->>Pag: solicitar(pedido)
+    Pag->>GW: autorizar(valor, chaveIdempotencia)
+    alt pagamento aprovado
+        GW-->>Pag: APROVADO + transação
+        Pag->>DB: grava pagamento APROVADO
+        Pag->>DB: pedido passa a EM_PREPARO
+        Pag->>DB: acumula pontos (se há consentimento)
+        Pag->>Aud: registra mudança de status
+    else pagamento recusado
+        GW-->>Pag: RECUSADO + motivo
+        Pag->>DB: grava pagamento RECUSADO
+        Pag->>DB: pedido CANCELADO e estoque estornado
+        Pag->>Aud: registra cancelamento
+    else timeout ou falha do gateway
+        GW--xPag: sem resposta
+        Pag->>DB: grava pagamento TIMEOUT
+        Pag->>DB: pedido PAGAMENTO_PENDENTE (nova tentativa permitida)
+    end
+    Pag-->>API: resultado do pagamento
+    API-->>Cli: 201 + pedido + status + payload do pagamento

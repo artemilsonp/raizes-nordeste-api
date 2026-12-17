@@ -1,0 +1,149 @@
+classDiagram
+    direction LR
+    class PerfilUsuario {
+        <<enumeration>>
+        CLIENTE
+        ATENDENTE
+        COZINHA
+        GERENTE
+    }
+    class CanalPedido {
+        <<enumeration>>
+        APP
+        TOTEM
+        BALCAO
+        PICKUP
+        WEB
+    }
+    class StatusPedido {
+        <<enumeration>>
+        AGUARDANDO_PAGAMENTO
+        PAGAMENTO_PENDENTE
+        EM_PREPARO
+        PRONTO
+        ENTREGUE
+        CANCELADO
+        +podeIrPara(destino) bool
+    }
+    class StatusPagamento {
+        <<enumeration>>
+        PENDENTE
+        APROVADO
+        RECUSADO
+        TIMEOUT
+    }
+    class Usuario {
+        -id
+        -nome
+        -email
+        -senhaHash
+        -perfil
+        -consentimentoFidelidade
+        +registrarConsentimento(versaoTermo)
+        +revogarConsentimento()
+        +anonimizar()
+        +temPerfil(perfil) bool
+    }
+    class Unidade {
+        -id
+        -nome
+        -cidade
+        -regiao
+        -formato
+        +cardapioVigente(data) ItemCardapio[]
+    }
+    class Produto {
+        -id
+        -nome
+        -categoria
+        -precoBase
+        -sazonal
+    }
+    class ItemCardapio {
+        -precoUnidade
+        -disponivel
+        -vigenteDe
+        -vigenteAte
+        +estaVigente(data) bool
+    }
+    class Estoque {
+        -quantidade
+        -estoqueMinimo
+        +possuiSaldo(qtd) bool
+        +baixar(qtd)
+        +repor(qtd)
+    }
+    class MovimentoEstoque {
+        -tipo
+        -quantidade
+        -motivo
+    }
+    class Pedido {
+        -id
+        -canalPedido
+        -status
+        -subtotal
+        -desconto
+        -total
+        -chaveIdempotencia
+        +calcularTotais()
+        +mudarStatus(novo)
+        +cancelar(motivo)
+    }
+    class ItemPedido {
+        -quantidade
+        -precoUnitario
+        +subtotal() decimal
+    }
+    class Pagamento {
+        -valor
+        -status
+        -transacaoExterna
+        -payloadResposta
+        +foiAprovado() bool
+    }
+    class ContaFidelidade {
+        -saldoPontos
+        +acumular(pontos)
+        +resgatar(pontos)
+    }
+    class MovimentoPontos {
+        -tipo
+        -pontos
+        -saldoApos
+    }
+    class Campanha {
+        -nome
+        -tipo
+        -regra
+        -inicio
+        -fim
+        +aplicavelA(pedido) bool
+        +calcularDesconto(pedido) decimal
+    }
+    class Auditoria {
+        -acao
+        -entidade
+        -dadosAntes
+        -dadosDepois
+        -ip
+    }
+
+    Usuario --> PerfilUsuario
+    Pedido --> CanalPedido
+    Pedido --> StatusPedido
+    Pagamento --> StatusPagamento
+    Unidade "1" o-- "*" ItemCardapio
+    Produto "1" o-- "*" ItemCardapio
+    Unidade "1" o-- "*" Estoque
+    Produto "1" o-- "*" Estoque
+    Estoque "1" *-- "*" MovimentoEstoque
+    Usuario "0..1" --> "*" Pedido : realiza
+    Unidade "1" --> "*" Pedido : recebe
+    Pedido "1" *-- "1..*" ItemPedido
+    ItemPedido "*" --> "1" Produto
+    Pedido "1" o-- "*" Pagamento
+    Pedido "*" --> "0..1" Campanha : aplica
+    Usuario "1" *-- "0..1" ContaFidelidade
+    ContaFidelidade "1" *-- "*" MovimentoPontos
+    Usuario "0..1" --> "*" Auditoria : gera

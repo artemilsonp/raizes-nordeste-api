@@ -1,0 +1,20 @@
+flowchart TB
+    CANAIS["<b>Canais de origem</b><br/>APP · TOTEM · BALCAO · PICKUP · WEB<br/><i>(registrados em canalPedido)</i>"]
+
+    API["<b>API (App\Http)</b><br/>Rotas /api/v1 · Middleware auth:sanctum + perfil<br/>Controllers · FormRequests (validacao 422)<br/>API Resources (sem dados sensiveis)<br/>Erro padronizado · Swagger/OpenAPI"]
+
+    APP["<b>Application (App\Application)</b><br/>CriarPedido · SolicitarPagamento · AtualizarStatusPedido<br/>CancelarPedido · MovimentarEstoque<br/>AplicarFidelidade e Campanhas · GerarRelatorioVendas"]
+
+    DOM["<b>Domain (App\Domain)</b><br/>Entidades: Pedido, ItemPedido, Estoque, Pagamento, ContaFidelidade<br/>Enums: CanalPedido, StatusPedido, StatusPagamento, PerfilUsuario<br/>Regras: transicao de status, saldo minimo, totais<br/>Contratos: GatewayPagamento, AuditoriaRegistrador, interfaces de repositório"]
+
+    INFRA["<b>Infrastructure (App\Infrastructure)</b><br/>Repositorios Eloquent · GatewayPagamentoMock<br/>AuditoriaLogger · Migrations e Seed"]
+
+    DB[("SQLite<br/>(troca por MySQL/PostgreSQL via .env)")]
+    EXT["Gateway de pagamento externo<br/>(simulado - mock)"]
+
+    CANAIS -->|"HTTPS + JSON + Bearer token"| API
+    API -->|"invoca casos de uso"| APP
+    APP -->|"usa entidades e regras"| DOM
+    INFRA -.->|"implementa os contratos do dominio"| DOM
+    INFRA --> DB
+    INFRA -.->|"simula"| EXT

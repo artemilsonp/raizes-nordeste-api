@@ -1,0 +1,146 @@
+erDiagram
+    UNIDADES ||--o{ USUARIOS : "lota funcionarios"
+    UNIDADES ||--o{ ITENS_CARDAPIO : "possui cardapio"
+    UNIDADES ||--o{ ESTOQUES : "possui estoque proprio"
+    UNIDADES ||--o{ PEDIDOS : "recebe"
+    UNIDADES |o--o{ CAMPANHAS : "restringe (opcional)"
+    PRODUTOS ||--o{ ITENS_CARDAPIO : "e ofertado em"
+    PRODUTOS ||--o{ ESTOQUES : "tem saldo em"
+    PRODUTOS ||--o{ ITENS_PEDIDO : "e vendido em"
+    ESTOQUES ||--o{ MOVIMENTOS_ESTOQUE : "registra"
+    USUARIOS |o--o{ PEDIDOS : "realiza (cliente)"
+    USUARIOS ||--o| CONTAS_FIDELIDADE : "possui"
+    USUARIOS |o--o{ MOVIMENTOS_ESTOQUE : "executa"
+    USUARIOS |o--o{ AUDITORIAS : "gera"
+    PEDIDOS ||--|{ ITENS_PEDIDO : "contem"
+    PEDIDOS ||--o{ PAGAMENTOS : "tentativas de pagamento"
+    PEDIDOS |o--o{ MOVIMENTOS_ESTOQUE : "origina"
+    PEDIDOS |o--o{ MOVIMENTOS_PONTOS : "origina"
+    CONTAS_FIDELIDADE ||--o{ MOVIMENTOS_PONTOS : "registra"
+    CAMPANHAS |o--o{ PEDIDOS : "aplicada em"
+
+    UNIDADES {
+        bigint id PK
+        string nome
+        string cidade
+        string uf
+        string regiao
+        string formato "COMPLETA | REDUZIDA"
+        boolean ativa
+    }
+    USUARIOS {
+        bigint id PK
+        string nome
+        string email UK
+        string senha_hash
+        string perfil "CLIENTE|ATENDENTE|COZINHA|GERENTE"
+        bigint unidade_id FK "nulo para cliente e gerente de matriz"
+        date data_nascimento "opcional, so com consentimento"
+        boolean consentimento_fidelidade
+        datetime consentimento_em
+        string versao_termo
+        datetime anonimizado_em
+    }
+    PRODUTOS {
+        bigint id PK
+        string nome
+        string descricao
+        string categoria
+        decimal preco_base
+        boolean sazonal
+        boolean ativo
+    }
+    ITENS_CARDAPIO {
+        bigint id PK
+        bigint unidade_id FK
+        bigint produto_id FK
+        decimal preco_unidade
+        boolean disponivel
+        date vigente_de "periodo sazonal (ex.: junino)"
+        date vigente_ate
+    }
+    ESTOQUES {
+        bigint id PK
+        bigint unidade_id FK
+        bigint produto_id FK
+        int quantidade "unsigned, nunca negativo"
+        int estoque_minimo
+    }
+    MOVIMENTOS_ESTOQUE {
+        bigint id PK
+        bigint estoque_id FK
+        string tipo "ENTRADA|SAIDA|AJUSTE|ESTORNO"
+        int quantidade
+        string motivo
+        bigint usuario_id FK
+        bigint pedido_id FK
+        datetime criado_em
+    }
+    PEDIDOS {
+        bigint id PK
+        bigint cliente_id FK "nulo em venda de balcao anonima"
+        bigint unidade_id FK
+        string canal_pedido "APP|TOTEM|BALCAO|PICKUP|WEB"
+        string status
+        decimal subtotal
+        decimal desconto
+        decimal total
+        string forma_pagamento
+        string chave_idempotencia UK
+        bigint campanha_id FK
+        datetime criado_em
+    }
+    ITENS_PEDIDO {
+        bigint id PK
+        bigint pedido_id FK
+        bigint produto_id FK
+        int quantidade
+        decimal preco_unitario "congelado no momento da venda"
+        decimal subtotal
+    }
+    PAGAMENTOS {
+        bigint id PK
+        bigint pedido_id FK
+        decimal valor
+        string status "PENDENTE|APROVADO|RECUSADO|TIMEOUT"
+        string transacao_externa
+        json payload_resposta
+        string chave_idempotencia UK
+        datetime criado_em
+    }
+    CONTAS_FIDELIDADE {
+        bigint id PK
+        bigint usuario_id FK "UK, relacao 1 para 1"
+        int saldo_pontos
+        datetime atualizado_em
+    }
+    MOVIMENTOS_PONTOS {
+        bigint id PK
+        bigint conta_id FK
+        bigint pedido_id FK
+        string tipo "ACUMULO|RESGATE|ESTORNO"
+        int pontos
+        int saldo_apos
+        datetime criado_em
+    }
+    CAMPANHAS {
+        bigint id PK
+        string nome
+        string tipo "PERCENTUAL|PONTOS_EXTRAS"
+        json regra
+        date inicio
+        date fim
+        boolean ativa
+        bigint unidade_id FK "opcional"
+    }
+    AUDITORIAS {
+        bigint id PK
+        bigint usuario_id FK
+        string acao
+        string entidade
+        bigint entidade_id
+        json dados_antes
+        json dados_depois
+        string ip
+        datetime criado_em
+    }

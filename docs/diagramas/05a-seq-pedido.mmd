@@ -1,0 +1,35 @@
+sequenceDiagram
+    autonumber
+    actor Cli as Cliente
+    participant API as API
+    participant Ped as CriarPedido
+    participant Est as Estoque
+    participant DB as SQLite
+
+    Cli->>API: POST /pedidos (token, canalPedido, itens)
+    API->>API: autentica (401), autoriza (403), valida (422)
+    API->>Ped: executar(dados, chaveIdempotencia)
+    Ped->>DB: já existe pedido com a chave?
+    alt chave já utilizada
+        DB-->>Ped: pedido existente
+        Ped-->>API: devolve o mesmo pedido
+        API-->>Cli: 200 (sem duplicar)
+    else nova requisição
+        Ped->>DB: BEGIN TRANSACTION
+        Ped->>Est: possuiSaldo(unidade, itens)?
+        alt produto ou unidade inexistente
+            Ped->>DB: ROLLBACK
+            Ped-->>API: erro 404
+            API-->>Cli: 404
+        else saldo insuficiente
+            Ped->>DB: ROLLBACK
+            Ped-->>API: erro 409
+            API-->>Cli: 409 estoque insuficiente
+        else saldo disponível
+            Ped->>DB: grava pedido AGUARDANDO_PAGAMENTO e itens
+            Ped->>DB: baixa estoque (movimento SAIDA)
+            Ped->>DB: COMMIT
+            Ped-->>API: pedido criado
+            Note over API,DB: segue para a solicitação de pagamento (Figura 8)
+        end
+    end

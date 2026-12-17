@@ -1,0 +1,71 @@
+erDiagram
+    UNIDADES ||--o{ USUARIOS : "lota funcionarios"
+    UNIDADES ||--o{ ITENS_CARDAPIO : "possui cardapio"
+    UNIDADES ||--o{ ESTOQUES : "possui estoque proprio"
+    UNIDADES ||--o{ PEDIDOS : "recebe"
+    PRODUTOS ||--o{ ITENS_CARDAPIO : "e ofertado em"
+    PRODUTOS ||--o{ ESTOQUES : "tem saldo em"
+    ESTOQUES ||--o{ MOVIMENTOS_ESTOQUE : "registra"
+    USUARIOS |o--o{ PEDIDOS : "realiza (cliente)"
+    USUARIOS |o--o{ MOVIMENTOS_ESTOQUE : "executa"
+    PEDIDOS |o--o{ MOVIMENTOS_ESTOQUE : "origina"
+    UNIDADES {
+        bigint id PK
+        string nome
+        string cidade
+        string uf
+        string regiao
+        string formato "COMPLETA | REDUZIDA"
+        boolean ativa
+    }
+    USUARIOS {
+        bigint id PK
+        string nome
+        string email UK
+        string senha_hash
+        string perfil "CLIENTE|ATENDENTE|COZINHA|GERENTE"
+        bigint unidade_id FK "nulo para cliente e gerente de matriz"
+        date data_nascimento "opcional, so com consentimento"
+        boolean consentimento_fidelidade
+        datetime consentimento_em
+        string versao_termo
+        datetime anonimizado_em
+    }
+    PRODUTOS {
+        bigint id PK
+        string nome
+        string descricao
+        string categoria
+        decimal preco_base
+        boolean sazonal
+        boolean ativo
+    }
+    ITENS_CARDAPIO {
+        bigint id PK
+        bigint unidade_id FK
+        bigint produto_id FK
+        decimal preco_unidade
+        boolean disponivel
+        date vigente_de "periodo sazonal (ex.: junino)"
+        date vigente_ate
+    }
+    ESTOQUES {
+        bigint id PK
+        bigint unidade_id FK
+        bigint produto_id FK
+        int quantidade "unsigned, nunca negativo"
+        int estoque_minimo
+    }
+    MOVIMENTOS_ESTOQUE {
+        bigint id PK
+        bigint estoque_id FK
+        string tipo "ENTRADA|SAIDA|AJUSTE|ESTORNO"
+        int quantidade
+        string motivo
+        bigint usuario_id FK
+        bigint pedido_id FK
+        datetime criado_em
+    }
+    PEDIDOS {
+        bigint id PK
+    }

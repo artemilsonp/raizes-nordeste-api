@@ -1,0 +1,55 @@
+sequenceDiagram
+    autonumber
+    actor Cli as Cliente (APP/TOTEM/WEB)
+    participant API as API (Controller + FormRequest)
+    participant Ped as CriarPedido (Application)
+    participant Est as Estoque (Domain)
+    participant DB as SQLite
+    participant Pag as SolicitarPagamento (Application)
+    participant GW as GatewayPagamentoMock
+    participant Aud as AuditoriaLogger
+
+    Cli->>API: POST /api/v1/pedidos (Bearer token, canalPedido, itens, formaPagamento)
+    API->>API: Autentica (401) / autoriza perfil (403) / valida payload (422)
+    API->>Ped: executar(dados, chaveIdempotencia)
+    Ped->>DB: Existe pedido com a mesma chave de idempotencia?
+    alt chave ja utilizada
+        DB-->>Ped: pedido existente
+        Ped-->>API: devolve o mesmo pedido (sem duplicar)
+    else nova requisicao
+        Ped->>DB: BEGIN TRANSACTION
+        Ped->>Est: possuiSaldo(unidade, itens)?
+        alt produto/unidade inexistente
+            Ped->>DB: ROLLBACK
+            Ped-->>API: erro 404
+        else saldo insuficiente
+            Ped->>DB: ROLLBACK
+            Ped-->>API: erro 409 (estoque insuficiente)
+        else saldo disponivel
+            Ped->>DB: grava pedido (AGUARDANDO_PAGAMENTO) + itens
+            Ped->>DB: baixa estoque + movimento SAIDA
+            Ped->>DB: COMMIT
+            Ped->>Aud: registra "pedido.criado"
+            Ped-->>API: pedido criado
+            API->>Pag: solicitar(pedido)
+            Pag->>GW: autorizar(valor, chaveIdempotencia)
+            alt pagamento aprovado
+                GW-->>Pag: APROVADO + transacaoExterna
+                Pag->>DB: grava pagamento APROVADO
+                Pag->>DB: pedido -> EM_PREPARO
+                Pag->>DB: acumula pontos (se houver consentimento)
+                Pag->>Aud: registra "pedido.status_alterado"
+            else pagamento recusado
+                GW-->>Pag: RECUSADO + motivo
+                Pag->>DB: grava pagamento RECUSADO
+                Pag->>DB: pedido -> CANCELADO + estorno de estoque
+                Pag->>Aud: registra "pedido.cancelado"
+            else timeout / falha do gateway
+                GW--xPag: sem resposta
+                Pag->>DB: grava pagamento TIMEOUT
+                Pag->>DB: pedido -> PAGAMENTO_PENDENTE (permite nova tentativa)
+            end
+            Pag-->>API: resultado do pagamento
+            API-->>Cli: 201 + pedido + status + payload do pagamento
+        end
+    end

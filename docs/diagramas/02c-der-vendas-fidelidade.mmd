@@ -1,0 +1,89 @@
+erDiagram
+    UNIDADES ||--o{ PEDIDOS : "recebe"
+    UNIDADES |o--o{ CAMPANHAS : "restringe (opcional)"
+    PRODUTOS ||--o{ ITENS_PEDIDO : "e vendido em"
+    USUARIOS |o--o{ PEDIDOS : "realiza (cliente)"
+    USUARIOS ||--o| CONTAS_FIDELIDADE : "possui"
+    USUARIOS |o--o{ AUDITORIAS : "gera"
+    PEDIDOS ||--|{ ITENS_PEDIDO : "contem"
+    PEDIDOS ||--o{ PAGAMENTOS : "tentativas de pagamento"
+    PEDIDOS |o--o{ MOVIMENTOS_PONTOS : "origina"
+    CONTAS_FIDELIDADE ||--o{ MOVIMENTOS_PONTOS : "registra"
+    CAMPANHAS |o--o{ PEDIDOS : "aplicada em"
+    PEDIDOS {
+        bigint id PK
+        bigint cliente_id FK "nulo em venda de balcao anonima"
+        bigint unidade_id FK
+        string canal_pedido "APP|TOTEM|BALCAO|PICKUP|WEB"
+        string status
+        decimal subtotal
+        decimal desconto
+        decimal total
+        string forma_pagamento
+        string chave_idempotencia UK
+        bigint campanha_id FK
+        datetime criado_em
+    }
+    ITENS_PEDIDO {
+        bigint id PK
+        bigint pedido_id FK
+        bigint produto_id FK
+        int quantidade
+        decimal preco_unitario "congelado no momento da venda"
+        decimal subtotal
+    }
+    PAGAMENTOS {
+        bigint id PK
+        bigint pedido_id FK
+        decimal valor
+        string status "PENDENTE|APROVADO|RECUSADO|TIMEOUT"
+        string transacao_externa
+        json payload_resposta
+        string chave_idempotencia UK
+        datetime criado_em
+    }
+    CAMPANHAS {
+        bigint id PK
+        string nome
+        string tipo "PERCENTUAL|PONTOS_EXTRAS"
+        json regra
+        date inicio
+        date fim
+        boolean ativa
+        bigint unidade_id FK "opcional"
+    }
+    CONTAS_FIDELIDADE {
+        bigint id PK
+        bigint usuario_id FK "UK, relacao 1 para 1"
+        int saldo_pontos
+        datetime atualizado_em
+    }
+    MOVIMENTOS_PONTOS {
+        bigint id PK
+        bigint conta_id FK
+        bigint pedido_id FK
+        string tipo "ACUMULO|RESGATE|ESTORNO"
+        int pontos
+        int saldo_apos
+        datetime criado_em
+    }
+    AUDITORIAS {
+        bigint id PK
+        bigint usuario_id FK
+        string acao
+        string entidade
+        bigint entidade_id
+        json dados_antes
+        json dados_depois
+        string ip
+        datetime criado_em
+    }
+    USUARIOS {
+        bigint id PK
+    }
+    UNIDADES {
+        bigint id PK
+    }
+    PRODUTOS {
+        bigint id PK
+    }
