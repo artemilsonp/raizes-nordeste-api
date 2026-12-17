@@ -41,6 +41,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Mensagens de validação em português (lang/pt_BR/validation.php).
+        app()->setLocale('pt_BR');
+
         // Respostas de recurso único sem o envelope "data" (conforme contrato da API).
         JsonResource::withoutWrapping();
 
