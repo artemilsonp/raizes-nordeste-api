@@ -16,12 +16,15 @@ class ExigePerfil
     {
         $usuario = $request->user();
 
+        // Sem usuário autenticado: 401. Este middleware deve rodar depois de auth:sanctum.
         if ($usuario === null) {
             throw new AuthenticationException();
         }
 
+        // Converte os nomes informados na rota (ex.: 'GERENTE,ATENDENTE') nos perfis válidos do sistema.
         $permitidos = array_map(fn (string $p) => PerfilUsuario::from($p), $perfis);
 
+        // Controle de acesso por perfil: perfil fora da lista resulta em 403 SEM_PERMISSAO.
         if (! $usuario->temPerfil(...$permitidos)) {
             throw new SemPermissaoException();
         }

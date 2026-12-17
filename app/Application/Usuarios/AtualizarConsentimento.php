@@ -19,6 +19,7 @@ class AtualizarConsentimento
     public function executar(Usuario $usuario, bool $consentimento, string $versaoTermo): Usuario
     {
         return DB::transaction(function () use ($usuario, $consentimento, $versaoTermo) {
+            // LGPD: guarda o valor anterior para a auditoria registrar a mudança do consentimento (antes e depois, com a versão do termo).
             $antes = ['consentimentoFidelidade' => (bool) $usuario->consentimento_fidelidade];
 
             if ($consentimento) {
@@ -30,6 +31,7 @@ class AtualizarConsentimento
             $this->usuarios->salvar($usuario);
 
             if ($consentimento) {
+                // Ao consentir, cria a conta de fidelidade (se ainda não existir) para o cliente poder acumular pontos.
                 $this->usuarios->garantirContaFidelidade($usuario);
             }
 

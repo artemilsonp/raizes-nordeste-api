@@ -42,6 +42,7 @@ class Estoque extends Model
 
     public function abaixoDoMinimo(): bool
     {
+        // Sinaliza necessidade de reposição: saldo menor ou igual ao estoque mínimo.
         return $this->quantidade <= $this->estoque_minimo;
     }
 }

@@ -22,6 +22,7 @@ class EloquentEstoqueRepository implements EstoqueRepository
             ->join('produtos', 'produtos.id', '=', 'estoques.produto_id')
             ->where('estoques.unidade_id', $unidadeId)
             ->where('produtos.ativo', true)
+            // Filtro de reposição: só os itens com saldo igual ou abaixo do estoque mínimo.
             ->when($apenasAbaixoDoMinimo, fn ($q) => $q->whereColumn('estoques.quantidade', '<=', 'estoques.estoque_minimo'))
             ->with('produto')
             ->orderBy('produtos.nome')
@@ -30,11 +31,15 @@ class EloquentEstoqueRepository implements EstoqueRepository
 
     public function somar(int $estoqueId, int $quantidade): void
     {
+        // Devolve unidades ao estoque (entrada manual, cancelamento ou pagamento recusado).
         Estoque::where('id', $estoqueId)->increment('quantidade', $quantidade);
     }
 
     public function baixar(int $estoqueId, int $quantidade): bool
     {
+        // RN04: baixa atômica. O UPDATE só acontece se houver saldo suficiente (quantidade >= n).
+        // Se duas vendas disputarem o último item, apenas uma altera a linha: o estoque nunca fica negativo,
+        // sem precisar de bloqueio (lock) explícito. O retorno indica se a baixa foi feita.
         // UPDATE estoques SET quantidade = quantidade - n WHERE id = ? AND quantidade >= n
         $linhas = Estoque::where('id', $estoqueId)
             ->where('quantidade', '>=', $quantidade)
@@ -45,6 +50,7 @@ class EloquentEstoqueRepository implements EstoqueRepository
 
     public function definirSaldo(int $estoqueId, int $saldo): void
     {
+        // AJUSTE: o saldo contado fisicamente substitui o saldo do sistema (o motivo é obrigatório e fica no movimento).
         Estoque::where('id', $estoqueId)->update(['quantidade' => $saldo]);
     }
 

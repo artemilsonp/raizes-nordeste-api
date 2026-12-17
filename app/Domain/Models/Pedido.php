@@ -63,6 +63,7 @@ class Pedido extends Model
     public function calcularTotais(float $desconto = 0.0): void
     {
         $subtotal = round((float) $this->itens->sum(fn (ItemPedido $i) => (float) $i->subtotal), 2);
+        // O desconto nunca passa do subtotal: o total do pedido não fica negativo.
         $desconto = min(round($desconto, 2), $subtotal);
 
         $this->subtotal = $subtotal;

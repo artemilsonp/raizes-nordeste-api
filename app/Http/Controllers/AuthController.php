@@ -14,6 +14,8 @@ class AuthController extends Controller
         $resultado = $autenticar->executar($request->input('email'), $request->input('senha'));
         $usuario = $resultado['usuario'];
 
+        // O token (Sanctum, tipo Bearer) vai no cabeçalho Authorization das próximas chamadas
+        // e expira conforme RAIZES_TOKEN_MINUTOS (padrão: 12 horas). A senha nunca é devolvida.
         return response()->json([
             'accessToken' => $resultado['token'],
             'tokenType' => 'Bearer',
@@ -28,6 +30,7 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
+        // Logout: revoga apenas o token usado nesta requisição; tokens de outros dispositivos continuam válidos.
         $request->user()->currentAccessToken()->delete();
 
         return response()->json(null, 204);

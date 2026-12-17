@@ -19,12 +19,14 @@ class AuditoriaLogger implements AuditoriaRegistrador
         $request = request();
 
         Auditoria::create([
+            // Quem fez a ação: o usuário informado ou, se omitido, o autenticado na requisição.
             'usuario_id' => $usuarioId ?? $request?->user()?->getAuthIdentifier(),
             'acao' => $acao,
             'entidade' => $entidade,
             'entidade_id' => $entidadeId,
             'dados_antes' => $antes,
             'dados_depois' => $depois,
+            // IP de origem da ação, para rastreabilidade.
             'ip' => $request?->ip(),
         ]);
     }

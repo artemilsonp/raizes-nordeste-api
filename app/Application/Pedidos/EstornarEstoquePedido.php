@@ -20,10 +20,12 @@ class EstornarEstoquePedido
         foreach ($pedido->itens as $item) {
             $estoque = $this->estoques->porUnidadeProduto($pedido->unidade_id, $item->produto_id);
 
+            // Sem registro de estoque para o item nesta unidade: não há o que devolver.
             if ($estoque === null) {
                 continue;
             }
 
+            // Devolve a quantidade reservada e registra o movimento ESTORNO ligado ao pedido (rastreabilidade).
             $this->estoques->somar($estoque->id, $item->quantidade);
             $this->estoques->registrarMovimento(
                 $estoque->id,

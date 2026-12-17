@@ -40,9 +40,12 @@ class ItemCardapio extends Model
     {
         $data ??= now();
 
+        // RN03: item marcado como indisponível nunca é vendido.
         if (! $this->disponivel) {
             return false;
         }
+        // Itens sazonais só valem dentro do período de vigência (início e fim inclusivos); fora dele, não aparecem no cardápio
+        // nem podem ser pedidos.
         if ($this->vigente_de !== null && $data->lt($this->vigente_de->startOfDay())) {
             return false;
         }

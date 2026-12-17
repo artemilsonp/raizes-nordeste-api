@@ -25,6 +25,8 @@ class PedidoController extends Controller
     /** 201 quando cria; 200 quando a mesma Idempotency-Key já havia criado o pedido. */
     public function store(CriarPedidoRequest $request, CriarPedido $criar): JsonResponse
     {
+        // A chave de idempotência (cabeçalho Idempotency-Key) e a simulação do gateway (X-Mock-Pagamento) chegam
+        // por cabeçalhos; a regra de negócio fica toda no caso de uso CriarPedido.
         $resultado = $criar->executar(
             $request->validated(),
             $request->user(),
@@ -63,6 +65,7 @@ class PedidoController extends Controller
 
     public function cancelar(int $id, CancelarPedidoRequest $request, CancelarPedido $cancelar): JsonResponse
     {
+        // O motivo do cancelamento é obrigatório e vai para a auditoria; estoque e pontos são devolvidos no caso de uso.
         $pedido = $cancelar->executar($id, $request->validated('motivo'), $request->user());
 
         return response()->json([

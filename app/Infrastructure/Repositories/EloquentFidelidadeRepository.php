@@ -24,6 +24,8 @@ class EloquentFidelidadeRepository implements FidelidadeRepository
 
     public function creditar(ContaFidelidade $conta, int $pontos, TipoMovimentoPontos $tipo, ?int $pedidoId = null): int
     {
+        // Soma os pontos direto no banco (saldo = saldo + n), sem ler antes, e grava o movimento com o saldo resultante
+        // para o histórico ser auditável.
         ContaFidelidade::where('id', $conta->id)->update([
             'saldo_pontos' => DB::raw('saldo_pontos + ' . $pontos),
             'atualizado_em' => now(),
@@ -37,6 +39,8 @@ class EloquentFidelidadeRepository implements FidelidadeRepository
 
     public function debitar(ContaFidelidade $conta, int $pontos, TipoMovimentoPontos $tipo, ?int $pedidoId = null): ?int
     {
+        // RN07: débito condicional e atômico. Só desconta se o saldo cobrir os pontos; se não cobrir, nenhuma linha é alterada
+        // e o retorno é null (saldo insuficiente), sem risco de saldo negativo mesmo com requisições simultâneas.
         $linhas = ContaFidelidade::where('id', $conta->id)
             ->where('saldo_pontos', '>=', $pontos)
             ->update([
@@ -68,6 +72,7 @@ class EloquentFidelidadeRepository implements FidelidadeRepository
 
     private function registrar(ContaFidelidade $conta, TipoMovimentoPontos $tipo, int $pontos, int $saldoApos, ?int $pedidoId): void
     {
+        // Movimento com sinal: positivo = crédito (acúmulo/estorno), negativo = débito (resgate); guarda o saldo após a operação.
         MovimentoPontos::create([
             'conta_id' => $conta->id,
             'pedido_id' => $pedidoId,

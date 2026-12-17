@@ -22,6 +22,7 @@ class NovaTentativaPagamento
     {
         $pedido = $this->consultar->executar($id, $usuario);
 
+        // Só se paga de novo um pedido pendente (ex.: após timeout do gateway). Em qualquer outro status, 409.
         if ($pedido->status !== StatusPedido::PAGAMENTO_PENDENTE) {
             throw new PagamentoNaoPendenteException($pedido->status);
         }
